@@ -1,0 +1,202 @@
+"""Bear Blog MCP Server - FastMCP implementation."""
+
+from typing import Optional
+
+from fastmcp import FastMCP
+
+from .client import BearBlogClient
+
+# Initialize MCP server
+mcp = FastMCP("Bear Blog")
+
+# Initialize client (will be created on first use)
+_client: Optional[BearBlogClient] = None
+
+
+def get_client() -> BearBlogClient:
+    """Get or create the Bear Blog client instance."""
+    global _client
+    if _client is None:
+        _client = BearBlogClient()
+        _client.authenticate()
+    return _client
+
+
+@mcp.tool()
+def bear_list_posts() -> list[dict]:
+    """List all blog posts with metadata.
+
+    Returns a list of posts with their ID, title, publication date, and published status.
+    This is useful for getting an overview of all posts or finding a specific post ID.
+
+    Returns:
+        List of dictionaries containing:
+        - id: Unique post identifier
+        - title: Post title
+        - date: Publication date (ISO format)
+        - published: Whether the post is published
+    """
+    client = get_client()
+    return client.list_posts()
+
+
+@mcp.tool()
+def bear_get_post(post_id: str) -> dict:
+    """Get full content of a specific blog post.
+
+    Retrieves all details of a post including title, slug, content, and metadata.
+    Use this to read a post's full content for editing or reference.
+
+    Args:
+        post_id: The unique identifier for the post (get from bear_list_posts)
+
+    Returns:
+        Dictionary containing:
+        - id: Post identifier
+        - title: Post title
+        - slug: URL slug
+        - published_date: When the post was/will be published
+        - content: Full post content in markdown
+        - published: Whether the post is currently published
+    """
+    client = get_client()
+    return client.get_post(post_id)
+
+
+@mcp.tool()
+def bear_update_post(
+    post_id: str,
+    title: Optional[str] = None,
+    slug: Optional[str] = None,
+    content: Optional[str] = None,
+    published_date: Optional[str] = None,
+    publish: Optional[bool] = None,
+) -> dict:
+    """Update an existing blog post.
+
+    Modify any aspect of a post. Only provide the fields you want to change;
+    other fields will remain unchanged.
+
+    Args:
+        post_id: The unique identifier for the post
+        title: New title for the post (optional)
+        slug: New URL slug (optional)
+        content: New markdown content (optional)
+        published_date: New publication date in format 'YYYY-MM-DD HH:MM' (optional)
+        publish: Set to true to publish, false to unpublish (optional)
+
+    Returns:
+        Dictionary with:
+        - success: Whether the update succeeded
+        - message: Status message
+    """
+    client = get_client()
+    success = client.update_post(
+        post_id=post_id,
+        title=title,
+        slug=slug,
+        content=content,
+        published_date=published_date,
+        publish=publish,
+    )
+
+    return {
+        "success": success,
+        "message": "Post updated successfully" if success else "Failed to update post",
+    }
+
+
+@mcp.tool()
+def bear_create_post(
+    title: str, content: str, slug: Optional[str] = None, publish: bool = False
+) -> dict:
+    """Create a new blog post.
+
+    Creates a new post with the provided content. By default, posts are created
+    as drafts (unpublished). Set publish=true to publish immediately.
+
+    Args:
+        title: Title of the new post
+        content: Post content in markdown format
+        slug: URL slug (optional, auto-generated from title if not provided)
+        publish: Whether to publish immediately (default: false, creates draft)
+
+    Returns:
+        Dictionary with:
+        - success: Whether creation succeeded
+        - post_id: ID of the newly created post (if successful)
+        - message: Status message
+    """
+    client = get_client()
+    post_id = client.create_post(title=title, content=content, slug=slug, publish=publish)
+
+    if post_id:
+        return {
+            "success": True,
+            "post_id": post_id,
+            "message": f"Post created successfully with ID: {post_id}",
+        }
+    else:
+        return {"success": False, "message": "Failed to create post"}
+
+
+@mcp.tool()
+def bear_publish_post(post_id: str, publish: bool = True) -> dict:
+    """Publish or unpublish a blog post.
+
+    Toggle the publication status of a post without changing its content.
+
+    Args:
+        post_id: The unique identifier for the post
+        publish: True to publish, False to unpublish (default: True)
+
+    Returns:
+        Dictionary with:
+        - success: Whether the operation succeeded
+        - message: Status message
+    """
+    client = get_client()
+    success = client.update_post(post_id=post_id, publish=publish)
+
+    action = "published" if publish else "unpublished"
+    return {
+        "success": success,
+        "message": f"Post {action} successfully" if success else f"Failed to {action[:-2]} post",
+    }
+
+
+# Resources for listing posts
+@mcp.resource("bear://posts")
+def list_posts_resource() -> str:
+    """Get a formatted list of all blog posts."""
+    client = get_client()
+    posts = client.list_posts()
+
+    lines = ["# Bear Blog Posts\n"]
+    for post in posts:
+        status = "✓" if post["published"] else "○"
+        lines.append(f"{status} [{post['title']}](bear://post/{post['id']}) - {post['date']}")
+
+    return "\n".join(lines)
+
+
+@mcp.resource("bear://post/{post_id}")
+def get_post_resource(post_id: str) -> str:
+    """Get full content of a specific post."""
+    client = get_client()
+    post = client.get_post(post_id)
+
+    lines = [
+        f"# {post['title']}\n",
+        f"**Slug:** {post['slug']}",
+        f"**Published:** {post['published']}",
+        f"**Date:** {post['published_date']}\n",
+        "---\n",
+        post["content"],
+    ]
+
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    mcp.run()
