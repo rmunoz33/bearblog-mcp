@@ -220,20 +220,30 @@ Markdown format with support for:
 - Titles extracted from link text (first line only for multiline content)
 - Dates extracted from `<time datetime="">` elements
 - Published status determined by absence of "(not published)" text
+- HTML entities in post/page content are single-encoded, requiring single `html.unescape()`
+- HTML entities in home page header fields are double-encoded, requiring double `html.unescape()`
+
+**Line Endings for Metadata:**
+- **CRITICAL**: Bear Blog's contenteditable divs require CRLF (`\r\n`) line endings
+- Using LF only (`\n`) causes metadata fields to run together on one line
+- Applies to: post header_content, page header_content, home page header_content
+- When writing: Use `\r\n` to separate fields (e.g., `f"title: {title}\r\nlink: {slug}"`)
+- Bear Blog converts `\r\n` to `<br>` tags in the HTML
 
 **Pages vs Posts:**
 - Pages use the same backend endpoints as posts
 - Pages listed at `/{subdomain}/dashboard/pages/`
 - Pages created with `?is_page=True` parameter
 - All CRUD operations identical to posts
+- Both use contenteditable div with CRLF line endings for metadata
 
 **Home Page Content:**
 - Home page uses editable div for header content (not textarea)
-- Header content format: newline-separated key-value pairs (title, favicon, meta_description, meta_image)
-- Bear Blog converts newlines to `<br>` tags and wraps first line's key in `<b>` tags
-- Only the title field gets `<b>` tags, other fields are plain text
+- Header content format: CRLF-separated key-value pairs (title, favicon, meta_description, meta_image)
+- Bear Blog converts `\r\n` to `<br>` tags and wraps first line's key in `<b>` tags
+- Only the title field gets `<b>` tags on first load, other fields are plain text
 - HTML entities are double-encoded in title/favicon/meta fields in the HTML response
 - Must use double unescape for header fields: `html.unescape(html.unescape(text))`
 - Body content is regular textarea with markdown and needs single unescape
 - When reading: Parse both `<b>key:</b> value` and plain `key: value` formats
-- When writing: Send plain text with newlines, Bear Blog handles formatting
+- When writing: Send plain text with `\r\n` line endings, Bear Blog handles formatting
