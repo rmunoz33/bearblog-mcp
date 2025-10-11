@@ -8,7 +8,7 @@ from urllib.parse import urljoin
 import requests
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(override=True)
 
 
 class BearBlogClient:
@@ -68,10 +68,13 @@ class BearBlogClient:
             login_url,
             data=login_data,
             headers={"Referer": login_url},
+            allow_redirects=True,
         )
 
-        # Check if login was successful (no error messages in response)
-        self._authenticated = "errorlist" not in response.text
+        # Check if login was successful by looking for actual error messages
+        # Note: "errorlist" appears in CSS, so we need to check for actual error elements
+        has_error = '<ul class="errorlist">' in response.text
+        self._authenticated = not has_error and response.status_code == 200
         return self._authenticated
 
     def _ensure_authenticated(self):
@@ -94,31 +97,46 @@ class BearBlogClient:
 
         # Parse post list from HTML
         posts = []
-        # Extract posts using regex (simple parsing)
-        post_pattern = r'<a href="/[^/]+/dashboard/posts/([^/]+)/">\s*([^<]+)\s*</a>'
+        # Extract posts using regex that handles multiline content
+        # Pattern: link tag followed by title (possibly on next line)
+        post_pattern = r'<a href="/[^/]+/dashboard/posts/([^/]+)/">\s*([^<]+)</a>'
         date_pattern = r'<time datetime="([^"]+)">'
         unpublished_pattern = r'<small>\(not published\)</small>'
 
-        lines = response.text.split("\n")
-        current_post = {}
+        # Find all matches with re.DOTALL to handle newlines
+        post_matches = list(re.finditer(post_pattern, response.text, re.DOTALL))
+        date_matches = list(re.finditer(date_pattern, response.text))
 
-        for i, line in enumerate(lines):
-            date_match = re.search(date_pattern, line)
-            if date_match:
-                current_post = {"date": date_match.group(1), "published": True}
+        # Build posts list
+        for i, post_match in enumerate(post_matches):
+            post_id = post_match.group(1)
+            # Extract title (first line only, in case there's extra content)
+            title_raw = post_match.group(2).strip()
+            title = title_raw.split('\n')[0].strip()
 
-            post_match = re.search(post_pattern, line)
-            if post_match and current_post:
-                current_post["id"] = post_match.group(1)
-                current_post["title"] = post_match.group(2).strip()
+            # Skip navigation links (like "Posts", "new")
+            if not post_id or post_id in ['new', '']:
+                continue
 
-                # Check if next few lines contain "(not published)"
-                next_lines = "\n".join(lines[i : i + 5])
-                if re.search(unpublished_pattern, next_lines):
-                    current_post["published"] = False
+            # Find the nearest date before this post
+            post_start = post_match.start()
+            date = None
+            for date_match in reversed(date_matches):
+                if date_match.start() < post_start:
+                    date = date_match.group(1)
+                    break
 
-                posts.append(current_post.copy())
-                current_post = {}
+            # Check if post is published
+            # Look for "(not published)" after the post link
+            next_200_chars = response.text[post_match.end():post_match.end() + 200]
+            published = unpublished_pattern not in next_200_chars
+
+            posts.append({
+                "id": post_id,
+                "title": title,
+                "date": date or "",
+                "published": published
+            })
 
         return posts
 
@@ -277,3 +295,182 @@ class BearBlogClient:
                 return match.group(1)
 
         return None
+
+    def delete_post(self, post_id: str) -> bool:
+        """Delete a post.
+
+        Args:
+            post_id: The post ID
+
+        Returns:
+            True if deletion successful
+        """
+        self._ensure_authenticated()
+
+        delete_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/posts/{post_id}/delete/")
+        csrf_token = self._get_csrf_token()
+
+        # POST to delete endpoint
+        response = self.session.post(
+            delete_url,
+            data={"csrfmiddlewaretoken": csrf_token},
+            headers={"Referer": delete_url},
+            allow_redirects=False,
+        )
+
+        # Successful deletion should redirect
+        return response.status_code in (301, 302, 303)
+
+    # Page management methods
+    # Pages use the same endpoints as posts but accessed via /dashboard/pages/
+
+    def list_pages(self) -> list[dict]:
+        """List all pages.
+
+        Returns:
+            List of page dictionaries with id, title, date, and published status
+        """
+        self._ensure_authenticated()
+
+        pages_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/pages/")
+        response = self.session.get(pages_url)
+        response.raise_for_status()
+
+        # Use same parsing logic as posts
+        pages = []
+        post_pattern = r'<a href="/[^/]+/dashboard/posts/([^/]+)/">\s*([^<]+)</a>'
+        date_pattern = r'<time datetime="([^"]+)">'
+        unpublished_pattern = r'<small>\(not published\)</small>'
+
+        post_matches = list(re.finditer(post_pattern, response.text, re.DOTALL))
+        date_matches = list(re.finditer(date_pattern, response.text))
+
+        for i, post_match in enumerate(post_matches):
+            post_id = post_match.group(1)
+            title_raw = post_match.group(2).strip()
+            title = title_raw.split('\n')[0].strip()
+
+            if not post_id or post_id in ['new', '']:
+                continue
+
+            post_start = post_match.start()
+            date = None
+            for date_match in reversed(date_matches):
+                if date_match.start() < post_start:
+                    date = date_match.group(1)
+                    break
+
+            next_200_chars = response.text[post_match.end():post_match.end() + 200]
+            published = unpublished_pattern not in next_200_chars
+
+            pages.append({
+                "id": post_id,
+                "title": title,
+                "date": date or "",
+                "published": published
+            })
+
+        return pages
+
+    def get_page(self, page_id: str) -> dict:
+        """Get a specific page by ID.
+
+        Args:
+            page_id: The page ID
+
+        Returns:
+            Dictionary with title, slug, published_date, content, and published status
+        """
+        # Pages use the same endpoint structure as posts
+        return self.get_post(page_id)
+
+    def create_page(
+        self, title: str, content: str, slug: Optional[str] = None, publish: bool = False
+    ) -> Optional[str]:
+        """Create a new page.
+
+        Args:
+            title: Page title
+            content: Page content (markdown)
+            slug: URL slug (optional, will be auto-generated if not provided)
+            publish: Whether to publish immediately (default: False)
+
+        Returns:
+            Page ID if successful, None otherwise
+        """
+        self._ensure_authenticated()
+
+        # Pages are created via the posts endpoint with is_page=True
+        new_page_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/posts/new/?is_page=True")
+        csrf_token = self._get_csrf_token()
+
+        if not slug:
+            slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
+
+        header_content = f"title: {title}\nlink: {slug}"
+
+        data = {
+            "csrfmiddlewaretoken": csrf_token,
+            "header_content": header_content,
+            "body_content": content,
+            "publish": "true" if publish else "false",
+        }
+
+        response = self.session.post(
+            new_page_url,
+            data=data,
+            headers={"Referer": new_page_url},
+            allow_redirects=False,
+        )
+
+        if response.status_code in (301, 302):
+            location = response.headers.get("Location", "")
+            match = re.search(r"/posts/([^/]+)/", location)
+            if match:
+                return match.group(1)
+
+        return None
+
+    def update_page(
+        self,
+        page_id: str,
+        title: Optional[str] = None,
+        slug: Optional[str] = None,
+        content: Optional[str] = None,
+        published_date: Optional[str] = None,
+        publish: Optional[bool] = None,
+    ) -> bool:
+        """Update an existing page.
+
+        Args:
+            page_id: The page ID
+            title: New title (optional)
+            slug: New slug (optional)
+            content: New content (optional)
+            published_date: New published date (optional)
+            publish: Whether to publish the page (optional)
+
+        Returns:
+            True if update successful
+        """
+        # Pages use the same update endpoint as posts
+        return self.update_post(
+            post_id=page_id,
+            title=title,
+            slug=slug,
+            content=content,
+            published_date=published_date,
+            publish=publish,
+        )
+
+    def delete_page(self, page_id: str) -> bool:
+        """Delete a page.
+
+        Args:
+            page_id: The page ID
+
+        Returns:
+            True if deletion successful
+        """
+        # Pages use the same delete endpoint as posts
+        return self.delete_post(page_id)

@@ -4,11 +4,21 @@ A Model Context Protocol (MCP) server for interacting with [Bear Blog](https://b
 
 ## Features
 
+### Post Management
 - **List Posts**: Get all your blog posts with metadata
 - **Read Posts**: Retrieve full post content including title, slug, and markdown body
+- **Create Posts**: Write new blog posts (as drafts or published)
 - **Update Posts**: Edit existing posts
-- **Create Posts**: Write new blog posts
+- **Delete Posts**: Permanently remove posts
 - **Publish/Unpublish**: Toggle post publication status
+
+### Page Management
+- **List Pages**: Get all your static pages with metadata
+- **Read Pages**: Retrieve full page content
+- **Create Pages**: Create new pages (About, Contact, etc.)
+- **Update Pages**: Edit existing pages
+- **Delete Pages**: Permanently remove pages
+- **Publish/Unpublish Pages**: Toggle page publication status
 
 ## Installation
 
@@ -31,7 +41,7 @@ BEAR_BLOG_SUBDOMAIN=your_subdomain
 BEAR_BLOG_BASE_URL=https://bearblog.dev
 ```
 
-**Note**: Use single quotes around the password if it contains special characters like `$`.
+**Note**: Use double quotes around the password. If your password contains a dollar sign (`$`), it will be treated as a literal character (python-dotenv does not expand bare `$` variables).
 
 ## Usage
 
@@ -58,15 +68,43 @@ fastmcp run src/bearblog_mcp/server.py
 
 ## Available Tools
 
+### Post Tools
 - `bear_list_posts` - List all blog posts
 - `bear_get_post` - Get a specific post by ID
-- `bear_update_post` - Update an existing post
 - `bear_create_post` - Create a new post
+- `bear_update_post` - Update an existing post
+- `bear_delete_post` - Delete a post permanently
 - `bear_publish_post` - Toggle publish status
+
+### Page Tools
+- `bear_list_pages` - List all pages
+- `bear_get_page` - Get a specific page by ID
+- `bear_create_page` - Create a new page
+- `bear_update_page` - Update an existing page
+- `bear_delete_page` - Delete a page permanently
+- `bear_publish_page` - Toggle page publish status
+
+### Resources
+- `bear://posts` - Formatted list of all posts
+- `bear://post/{id}` - Individual post content
+- `bear://pages` - Formatted list of all pages
+- `bear://page/{id}` - Individual page content
+
+## Testing
+
+Run the test scripts to verify functionality:
+
+```bash
+# Test post management
+uv run python tests/test_tools.py
+
+# Test page management
+uv run python tests/test_pages.py
+```
 
 ## Development
 
-See `research/` directory for API exploration and testing scripts.
+See `research/` directory for API exploration scripts and `API_FINDINGS.md` for endpoint documentation.
 
 ## License
 

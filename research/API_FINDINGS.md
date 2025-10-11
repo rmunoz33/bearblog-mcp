@@ -42,10 +42,40 @@ Bear Blog uses Django session-based authentication with CSRF tokens.
   - `body_content` (markdown)
   - `publish` ("true" or "false")
 
-### Other Endpoints (Not tested yet)
-- `/{subdomain}/dashboard/posts/new/` - Create new post
-- `/{subdomain}/dashboard/posts/{post_id}/delete/` - Delete post
-- `/{subdomain}/dashboard/pages/` - Manage pages
+### Create Post
+- **URL**: `/{subdomain}/dashboard/posts/new/`
+- **Method**: POST
+- **Auth**: Session cookie + CSRF token required
+- **Form Data**:
+  - `csrfmiddlewaretoken`
+  - `header_content` (title, link)
+  - `body_content` (markdown)
+  - `publish` ("true" or "false")
+- **Returns**: Redirects to post edit page on success
+
+### Delete Post
+- **URL**: `/{subdomain}/dashboard/posts/{post_id}/delete/`
+- **Method**: POST
+- **Auth**: Session cookie + CSRF token required
+- **Form Data**:
+  - `csrfmiddlewaretoken`
+- **Returns**: Redirects to posts list on success
+
+### List Pages
+- **URL**: `/{subdomain}/dashboard/pages/`
+- **Method**: GET
+- **Auth**: Session cookie required
+- **Returns**: HTML with list of all pages (same format as posts)
+- **Note**: Pages are stored as posts internally
+
+### Create Page
+- **URL**: `/{subdomain}/dashboard/posts/new/?is_page=True`
+- **Method**: POST
+- **Auth**: Session cookie + CSRF token required
+- **Form Data**: Same as create post
+- **Returns**: Redirects to page edit page on success
+
+### Other Endpoints (Not yet explored)
 - `/{subdomain}/dashboard/` - Home page content
 - `/{subdomain}/dashboard/settings/` - Blog settings
 
@@ -65,21 +95,49 @@ Markdown format with support for:
 - HTML tags (audio, video, etc.)
 - Images
 
-## MCP Server Design
+## MCP Server Implementation Status
 
-### Tools to Implement
+### ✅ Implemented Tools
+
+**Post Management:**
 1. `bear_list_posts` - List all posts
 2. `bear_get_post` - Get a specific post by ID
-3. `bear_update_post` - Update an existing post
-4. `bear_create_post` - Create a new post
+3. `bear_create_post` - Create a new post
+4. `bear_update_post` - Update an existing post
 5. `bear_delete_post` - Delete a post
 6. `bear_publish_post` - Publish/unpublish a post
 
-### Resources to Implement
+**Page Management:**
+1. `bear_list_pages` - List all pages
+2. `bear_get_page` - Get a specific page by ID
+3. `bear_create_page` - Create a new page
+4. `bear_update_page` - Update an existing page
+5. `bear_delete_page` - Delete a page
+6. `bear_publish_page` - Publish/unpublish a page
+
+### ✅ Implemented Resources
 1. `bear://posts` - List of all posts
 2. `bear://post/{id}` - Specific post content
+3. `bear://pages` - List of all pages
+4. `bear://page/{id}` - Specific page content
 
-### State Management
-- Maintain authenticated session
-- Auto-refresh CSRF tokens
-- Handle session expiry
+### Implementation Notes
+
+**Authentication:**
+- Session-based authentication with CSRF tokens
+- Credentials loaded from `.env` file
+- Session maintained across requests
+- Important: Use double quotes in `.env` for passwords with special characters
+
+**HTML Parsing:**
+- Bear Blog doesn't provide a JSON API
+- All data extracted from HTML responses using regex
+- Titles extracted from link text (first line only for multiline content)
+- Dates extracted from `<time datetime="">` elements
+- Published status determined by absence of "(not published)" text
+
+**Pages vs Posts:**
+- Pages use the same backend endpoints as posts
+- Pages listed at `/{subdomain}/dashboard/pages/`
+- Pages created with `?is_page=True` parameter
+- All CRUD operations identical to posts

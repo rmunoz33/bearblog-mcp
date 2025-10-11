@@ -141,6 +141,29 @@ def bear_create_post(
 
 
 @mcp.tool()
+def bear_delete_post(post_id: str) -> dict:
+    """Delete a blog post permanently.
+
+    **WARNING**: This action cannot be undone! The post will be permanently deleted.
+
+    Args:
+        post_id: The unique identifier for the post to delete
+
+    Returns:
+        Dictionary with:
+        - success: Whether the deletion succeeded
+        - message: Status message
+    """
+    client = get_client()
+    success = client.delete_post(post_id)
+
+    return {
+        "success": success,
+        "message": "Post deleted successfully" if success else "Failed to delete post",
+    }
+
+
+@mcp.tool()
 def bear_publish_post(post_id: str, publish: bool = True) -> dict:
     """Publish or unpublish a blog post.
 
@@ -193,6 +216,200 @@ def get_post_resource(post_id: str) -> str:
         f"**Date:** {post['published_date']}\n",
         "---\n",
         post["content"],
+    ]
+
+    return "\n".join(lines)
+
+
+# Page management tools
+@mcp.tool()
+def bear_list_pages() -> list[dict]:
+    """List all pages with metadata.
+
+    Pages are static content like About, Contact, etc. (as opposed to blog posts).
+
+    Returns:
+        List of dictionaries containing:
+        - id: Unique page identifier
+        - title: Page title
+        - date: Last modified date (ISO format)
+        - published: Whether the page is published
+    """
+    client = get_client()
+    return client.list_pages()
+
+
+@mcp.tool()
+def bear_get_page(page_id: str) -> dict:
+    """Get full content of a specific page.
+
+    Args:
+        page_id: The unique identifier for the page (get from bear_list_pages)
+
+    Returns:
+        Dictionary containing:
+        - id: Page identifier
+        - title: Page title
+        - slug: URL slug
+        - published_date: When the page was/will be published
+        - content: Full page content in markdown
+        - published: Whether the page is currently published
+    """
+    client = get_client()
+    return client.get_page(page_id)
+
+
+@mcp.tool()
+def bear_create_page(
+    title: str, content: str, slug: Optional[str] = None, publish: bool = False
+) -> dict:
+    """Create a new page.
+
+    Pages are for static content like About, Contact, etc. By default created as drafts.
+
+    Args:
+        title: Title of the new page
+        content: Page content in markdown format
+        slug: URL slug (optional, auto-generated from title if not provided)
+        publish: Whether to publish immediately (default: false, creates draft)
+
+    Returns:
+        Dictionary with:
+        - success: Whether creation succeeded
+        - page_id: ID of the newly created page (if successful)
+        - message: Status message
+    """
+    client = get_client()
+    page_id = client.create_page(title=title, content=content, slug=slug, publish=publish)
+
+    if page_id:
+        return {
+            "success": True,
+            "page_id": page_id,
+            "message": f"Page created successfully with ID: {page_id}",
+        }
+    else:
+        return {"success": False, "message": "Failed to create page"}
+
+
+@mcp.tool()
+def bear_update_page(
+    page_id: str,
+    title: Optional[str] = None,
+    slug: Optional[str] = None,
+    content: Optional[str] = None,
+    published_date: Optional[str] = None,
+    publish: Optional[bool] = None,
+) -> dict:
+    """Update an existing page.
+
+    Modify any aspect of a page. Only provide the fields you want to change.
+
+    Args:
+        page_id: The unique identifier for the page
+        title: New title for the page (optional)
+        slug: New URL slug (optional)
+        content: New markdown content (optional)
+        published_date: New publication date in format 'YYYY-MM-DD HH:MM' (optional)
+        publish: Set to true to publish, false to unpublish (optional)
+
+    Returns:
+        Dictionary with:
+        - success: Whether the update succeeded
+        - message: Status message
+    """
+    client = get_client()
+    success = client.update_page(
+        page_id=page_id,
+        title=title,
+        slug=slug,
+        content=content,
+        published_date=published_date,
+        publish=publish,
+    )
+
+    return {
+        "success": success,
+        "message": "Page updated successfully" if success else "Failed to update page",
+    }
+
+
+@mcp.tool()
+def bear_delete_page(page_id: str) -> dict:
+    """Delete a page permanently.
+
+    **WARNING**: This action cannot be undone! The page will be permanently deleted.
+
+    Args:
+        page_id: The unique identifier for the page to delete
+
+    Returns:
+        Dictionary with:
+        - success: Whether the deletion succeeded
+        - message: Status message
+    """
+    client = get_client()
+    success = client.delete_page(page_id)
+
+    return {
+        "success": success,
+        "message": "Page deleted successfully" if success else "Failed to delete page",
+    }
+
+
+@mcp.tool()
+def bear_publish_page(page_id: str, publish: bool = True) -> dict:
+    """Publish or unpublish a page.
+
+    Toggle the publication status of a page without changing its content.
+
+    Args:
+        page_id: The unique identifier for the page
+        publish: True to publish, False to unpublish (default: True)
+
+    Returns:
+        Dictionary with:
+        - success: Whether the operation succeeded
+        - message: Status message
+    """
+    client = get_client()
+    success = client.update_page(page_id=page_id, publish=publish)
+
+    action = "published" if publish else "unpublished"
+    return {
+        "success": success,
+        "message": f"Page {action} successfully" if success else f"Failed to {action[:-2]} page",
+    }
+
+
+# Resources for pages
+@mcp.resource("bear://pages")
+def list_pages_resource() -> str:
+    """Get a formatted list of all pages."""
+    client = get_client()
+    pages = client.list_pages()
+
+    lines = ["# Bear Blog Pages\n"]
+    for page in pages:
+        status = "✓" if page["published"] else "○"
+        lines.append(f"{status} [{page['title']}](bear://page/{page['id']}) - {page['date']}")
+
+    return "\n".join(lines)
+
+
+@mcp.resource("bear://page/{page_id}")
+def get_page_resource(page_id: str) -> str:
+    """Get full content of a specific page."""
+    client = get_client()
+    page = client.get_page(page_id)
+
+    lines = [
+        f"# {page['title']}\n",
+        f"**Slug:** {page['slug']}",
+        f"**Published:** {page['published']}",
+        f"**Date:** {page['published_date']}\n",
+        "---\n",
+        page["content"],
     ]
 
     return "\n".join(lines)
