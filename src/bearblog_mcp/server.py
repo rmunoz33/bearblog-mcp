@@ -415,5 +415,80 @@ def get_page_resource(page_id: str) -> str:
     return "\n".join(lines)
 
 
+# Blog settings tools
+@mcp.tool()
+def bear_get_blog_settings() -> dict:
+    """Get current blog settings.
+
+    Retrieves all blog configuration including subdomain, language, analytics settings,
+    and advanced options like blog path, RSS alias, and robots.txt.
+
+    Returns:
+        Dictionary containing:
+        - subdomain: Blog subdomain
+        - lang: Language code
+        - analytics_active: Whether analytics are enabled
+        - date_format: Custom date format
+        - fathom_site_id: Fathom analytics site ID
+        - blog_path: Path prefix for blog posts
+        - rss_alias: Custom RSS feed path
+        - meta_tag: Custom meta tag
+        - robots_txt: robots.txt content
+    """
+    client = get_client()
+    return client.get_blog_settings()
+
+
+@mcp.tool()
+def bear_update_blog_settings(
+    subdomain: Optional[str] = None,
+    lang: Optional[str] = None,
+    analytics_active: Optional[bool] = None,
+    date_format: Optional[str] = None,
+    fathom_site_id: Optional[str] = None,
+    blog_path: Optional[str] = None,
+    rss_alias: Optional[str] = None,
+    meta_tag: Optional[str] = None,
+    robots_txt: Optional[str] = None,
+) -> dict:
+    """Update blog settings.
+
+    Modify blog configuration. Only provide the fields you want to change.
+
+    Args:
+        subdomain: Blog subdomain (optional)
+        lang: Language code, e.g. "en", "es", "fr" (optional)
+        analytics_active: Enable/disable built-in analytics (optional)
+        date_format: Custom date format string (optional)
+        fathom_site_id: Fathom Analytics site ID for external analytics (optional)
+        blog_path: Path prefix for blog posts, default "blog" (optional)
+        rss_alias: Custom path for RSS feed (optional)
+        meta_tag: Custom meta tag to inject in head (optional)
+        robots_txt: Content for robots.txt file (optional)
+
+    Returns:
+        Dictionary with:
+        - success: Whether the update succeeded
+        - message: Status message
+    """
+    client = get_client()
+    success = client.update_blog_settings(
+        subdomain=subdomain,
+        lang=lang,
+        analytics_active=analytics_active,
+        date_format=date_format,
+        fathom_site_id=fathom_site_id,
+        blog_path=blog_path,
+        rss_alias=rss_alias,
+        meta_tag=meta_tag,
+        robots_txt=robots_txt,
+    )
+
+    return {
+        "success": success,
+        "message": "Blog settings updated successfully" if success else "Failed to update blog settings",
+    }
+
+
 if __name__ == "__main__":
     mcp.run()

@@ -75,9 +75,33 @@ Bear Blog uses Django session-based authentication with CSRF tokens.
 - **Form Data**: Same as create post
 - **Returns**: Redirects to page edit page on success
 
+### Blog Settings
+- **URL**: `/{subdomain}/dashboard/settings/`
+- **Method**: GET/POST
+- **Auth**: Session cookie + CSRF token required
+- **Form Data** (POST):
+  - `csrfmiddlewaretoken`
+  - `subdomain` - Blog subdomain
+  - `lang` - Language code (e.g., "en", "es", "fr")
+
+### Advanced Settings
+- **URL**: `/{subdomain}/dashboard/settings/advanced/`
+- **Method**: GET/POST
+- **Auth**: Session cookie + CSRF token required
+- **Form Data** (POST):
+  - `csrfmiddlewaretoken`
+  - `analytics_active` - Checkbox ("on" if checked)
+  - `date_format` - Custom date format string
+  - `fathom_site_id` - Fathom Analytics site ID
+  - `blog_path` - Path prefix for blog posts (default: "blog")
+  - `rss_alias` - Custom RSS feed path
+  - `meta_tag` - Custom meta tag to inject
+  - `robots_txt` - robots.txt content (textarea)
+
 ### Other Endpoints (Not yet explored)
 - `/{subdomain}/dashboard/` - Home page content
-- `/{subdomain}/dashboard/settings/` - Blog settings
+- `/{subdomain}/dashboard/custom-domain/` - Custom domain settings
+- `/{subdomain}/dashboard/directives/` - Header and footer directives
 
 ## Data Format
 
@@ -114,6 +138,10 @@ Markdown format with support for:
 4. `bear_update_page` - Update an existing page
 5. `bear_delete_page` - Delete a page
 6. `bear_publish_page` - Publish/unpublish a page
+
+**Blog Settings:**
+1. `bear_get_blog_settings` - Get current blog settings
+2. `bear_update_blog_settings` - Update blog settings
 
 ### ✅ Implemented Resources
 1. `bear://posts` - List of all posts

@@ -474,3 +474,170 @@ class BearBlogClient:
         """
         # Pages use the same delete endpoint as posts
         return self.delete_post(page_id)
+
+    # Blog settings management
+
+    def get_blog_settings(self) -> dict:
+        """Get blog settings.
+
+        Returns:
+            Dictionary containing:
+            - subdomain: Blog subdomain
+            - lang: Language code
+            - analytics_active: Whether analytics are enabled
+            - date_format: Custom date format
+            - fathom_site_id: Fathom analytics site ID
+            - blog_path: Path prefix for blog posts
+            - rss_alias: Custom RSS feed path
+            - meta_tag: Custom meta tag
+            - robots_txt: robots.txt content
+        """
+        self._ensure_authenticated()
+
+        # Get basic settings
+        settings_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/settings/")
+        response = self.session.get(settings_url)
+        response.raise_for_status()
+
+        settings = {}
+
+        # Extract subdomain
+        subdomain_match = re.search(r'name="subdomain"\s+value="([^"]+)"', response.text)
+        if subdomain_match:
+            settings['subdomain'] = subdomain_match.group(1)
+
+        # Extract language
+        lang_match = re.search(r'name="lang"[^>]+value="([^"]+)"', response.text)
+        if lang_match:
+            settings['lang'] = lang_match.group(1)
+
+        # Get advanced settings
+        advanced_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/settings/advanced/")
+        response = self.session.get(advanced_url)
+        response.raise_for_status()
+
+        # Extract analytics checkbox
+        analytics_match = re.search(r'name="analytics_active"[^>]+(checked)', response.text)
+        settings['analytics_active'] = bool(analytics_match)
+
+        # Extract date format
+        date_format_match = re.search(r'name="date_format"[^>]+value="([^"]*)"', response.text)
+        settings['date_format'] = date_format_match.group(1) if date_format_match else ""
+
+        # Extract fathom site ID
+        fathom_match = re.search(r'name="fathom_site_id"[^>]+value="([^"]*)"', response.text)
+        settings['fathom_site_id'] = fathom_match.group(1) if fathom_match else ""
+
+        # Extract blog path
+        blog_path_match = re.search(r'name="blog_path"\s+value="([^"]+)"', response.text)
+        settings['blog_path'] = blog_path_match.group(1) if blog_path_match else ""
+
+        # Extract RSS alias
+        rss_alias_match = re.search(r'name="rss_alias"[^>]+value="([^"]*)"', response.text)
+        settings['rss_alias'] = rss_alias_match.group(1) if rss_alias_match else ""
+
+        # Extract meta tag
+        meta_tag_match = re.search(r'name="meta_tag"[^>]+value="([^"]*)"', response.text)
+        settings['meta_tag'] = meta_tag_match.group(1) if meta_tag_match else ""
+
+        # Extract robots.txt
+        robots_match = re.search(r'<textarea name="robots_txt"[^>]*>(.*?)</textarea>', response.text, re.DOTALL)
+        settings['robots_txt'] = robots_match.group(1).strip() if robots_match else ""
+
+        return settings
+
+    def update_blog_settings(
+        self,
+        subdomain: Optional[str] = None,
+        lang: Optional[str] = None,
+        analytics_active: Optional[bool] = None,
+        date_format: Optional[str] = None,
+        fathom_site_id: Optional[str] = None,
+        blog_path: Optional[str] = None,
+        rss_alias: Optional[str] = None,
+        meta_tag: Optional[str] = None,
+        robots_txt: Optional[str] = None,
+    ) -> bool:
+        """Update blog settings.
+
+        Args:
+            subdomain: Blog subdomain (optional)
+            lang: Language code (optional)
+            analytics_active: Enable/disable analytics (optional)
+            date_format: Custom date format (optional)
+            fathom_site_id: Fathom analytics site ID (optional)
+            blog_path: Path prefix for blog posts (optional)
+            rss_alias: Custom RSS feed path (optional)
+            meta_tag: Custom meta tag (optional)
+            robots_txt: robots.txt content (optional)
+
+        Returns:
+            True if update successful
+        """
+        self._ensure_authenticated()
+
+        # Get current settings
+        current = self.get_blog_settings()
+
+        # Update basic settings (subdomain, lang) if provided
+        if subdomain is not None or lang is not None:
+            settings_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/settings/")
+            csrf_token = self._get_csrf_token()
+
+            data = {
+                "csrfmiddlewaretoken": csrf_token,
+                "subdomain": subdomain if subdomain is not None else current['subdomain'],
+                "lang": lang if lang is not None else current['lang'],
+            }
+
+            response = self.session.post(
+                settings_url,
+                data=data,
+                headers={"Referer": settings_url},
+            )
+
+            if response.status_code != 200:
+                return False
+
+        # Update advanced settings if any advanced options provided
+        advanced_fields = {
+            'analytics_active': analytics_active,
+            'date_format': date_format,
+            'fathom_site_id': fathom_site_id,
+            'blog_path': blog_path,
+            'rss_alias': rss_alias,
+            'meta_tag': meta_tag,
+            'robots_txt': robots_txt,
+        }
+
+        if any(v is not None for v in advanced_fields.values()):
+            advanced_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/settings/advanced/")
+            csrf_token = self._get_csrf_token()
+
+            data = {
+                "csrfmiddlewaretoken": csrf_token,
+                "blog_path": blog_path if blog_path is not None else current['blog_path'],
+                "rss_alias": rss_alias if rss_alias is not None else current['rss_alias'],
+                "date_format": date_format if date_format is not None else current['date_format'],
+                "fathom_site_id": fathom_site_id if fathom_site_id is not None else current['fathom_site_id'],
+                "meta_tag": meta_tag if meta_tag is not None else current['meta_tag'],
+                "robots_txt": robots_txt if robots_txt is not None else current['robots_txt'],
+            }
+
+            # Handle checkbox: only include if True
+            if analytics_active is not None:
+                if analytics_active:
+                    data["analytics_active"] = "on"
+            elif current['analytics_active']:
+                data["analytics_active"] = "on"
+
+            response = self.session.post(
+                advanced_url,
+                data=data,
+                headers={"Referer": advanced_url},
+            )
+
+            if response.status_code != 200:
+                return False
+
+        return True

@@ -20,6 +20,10 @@ A Model Context Protocol (MCP) server for interacting with [Bear Blog](https://b
 - **Delete Pages**: Permanently remove pages
 - **Publish/Unpublish Pages**: Toggle page publication status
 
+### Blog Settings
+- **Get Settings**: Retrieve all blog configuration
+- **Update Settings**: Modify blog subdomain, language, analytics, and advanced options
+
 ## Installation
 
 ```bash
@@ -83,6 +87,10 @@ fastmcp run src/bearblog_mcp/server.py
 - `bear_update_page` - Update an existing page
 - `bear_delete_page` - Delete a page permanently
 - `bear_publish_page` - Toggle page publish status
+
+### Settings Tools
+- `bear_get_blog_settings` - Get current blog configuration
+- `bear_update_blog_settings` - Update blog settings
 
 ### Resources
 - `bear://posts` - Formatted list of all posts
