@@ -156,38 +156,38 @@ class BearBlogClient:
         response = self.session.get(post_url)
         response.raise_for_status()
 
-        html = response.text
+        response_html = response.text
 
         # Extract header content (title, slug, published_date)
         header_match = re.search(
-            r'<div[^>]*id="header_content"[^>]*>(.*?)</div>', html, re.DOTALL
+            r'<div[^>]*id="header_content"[^>]*>(.*?)</div>', response_html, re.DOTALL
         )
         if not header_match:
             raise ValueError("Could not find header content in post")
 
         header_html = header_match.group(1)
 
-        # Parse header fields
+        # Parse header fields (unescape HTML entities)
         title_match = re.search(r"<b>title:</b>\s*([^<\n]+)", header_html)
         slug_match = re.search(r"<b>link:</b>\s*([^<\n]+)", header_html)
         date_match = re.search(r'<span id="published-date">([^<]+)</span>', header_html)
 
-        # Extract body content
+        # Extract body content (unescape HTML entities)
         body_match = re.search(
-            r'<textarea[^>]*name="body_content"[^>]*>(.*?)</textarea>', html, re.DOTALL
+            r'<textarea[^>]*name="body_content"[^>]*>(.*?)</textarea>', response_html, re.DOTALL
         )
         if not body_match:
             raise ValueError("Could not find body content in post")
 
         # Extract publish status
-        publish_match = re.search(r'name="publish"[^>]*value="([^"]+)"', html)
+        publish_match = re.search(r'name="publish"[^>]*value="([^"]+)"', response_html)
 
         return {
             "id": post_id,
-            "title": title_match.group(1).strip() if title_match else "",
+            "title": html.unescape(title_match.group(1).strip()) if title_match else "",
             "slug": slug_match.group(1).strip() if slug_match else "",
             "published_date": date_match.group(1).strip() if date_match else "",
-            "content": body_match.group(1).strip(),
+            "content": html.unescape(body_match.group(1).strip()),
             "published": publish_match.group(1) == "true" if publish_match else False,
         }
 
@@ -227,8 +227,8 @@ class BearBlogClient:
         )
         publish = publish if publish is not None else current["published"]
 
-        # Build header content
-        header_content = f"title: {title}\nlink: {slug}\npublished_date: {published_date}"
+        # Build header content (use \r\n for proper line breaks in Bear Blog's contenteditable div)
+        header_content = f"title: {title}\r\nlink: {slug}\r\npublished_date: {published_date}"
 
         # Submit update
         post_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/posts/{post_id}/")
@@ -272,7 +272,8 @@ class BearBlogClient:
         if not slug:
             slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
 
-        header_content = f"title: {title}\nlink: {slug}"
+        # Use \r\n for proper line breaks in Bear Blog's contenteditable div
+        header_content = f"title: {title}\r\nlink: {slug}"
 
         data = {
             "csrfmiddlewaretoken": csrf_token,
@@ -408,7 +409,8 @@ class BearBlogClient:
         if not slug:
             slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
 
-        header_content = f"title: {title}\nlink: {slug}"
+        # Use \r\n for proper line breaks in Bear Blog's contenteditable div
+        header_content = f"title: {title}\r\nlink: {slug}"
 
         data = {
             "csrfmiddlewaretoken": csrf_token,
@@ -763,8 +765,8 @@ class BearBlogClient:
         if meta_image_val:
             header_lines.append(f"meta_image: {meta_image_val}")
 
-        # Join with newlines - Bear Blog converts these to <b> and <br> tags automatically
-        header_content = "\n".join(header_lines)
+        # Join with \r\n - Bear Blog requires CRLF line endings for contenteditable div
+        header_content = "\r\n".join(header_lines)
 
         # Submit update
         home_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/")

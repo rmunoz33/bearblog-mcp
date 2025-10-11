@@ -126,8 +126,35 @@ Bear Blog uses Django session-based authentication with CSRF tokens.
   - Body content has single-encoded entities
 
 ### Other Endpoints (Not yet explored)
-- `/{subdomain}/dashboard/custom-domain/` - Custom domain settings
-- `/{subdomain}/dashboard/directives/` - Header and footer directives
+
+**Potential Future Work:**
+
+1. **Navigation Management**
+   - **URL**: `/{subdomain}/dashboard/nav/`
+   - **Description**: Manage navigation menu and links
+   - **Implementation Priority**: Medium
+
+2. **Theme/Style Management**
+   - **URL**: `/{subdomain}/dashboard/styles/`
+   - **Description**: Programmatically apply and manage blog themes
+   - **Implementation Priority**: Medium
+
+3. **Custom Domain Settings** (Premium)
+   - **URL**: `/{subdomain}/dashboard/custom-domain/`
+   - **Description**: Configure custom domain settings
+   - **Requires**: Bear Blog Pro subscription
+   - **Implementation Priority**: Low (premium feature)
+
+4. **Header and Footer Directives** (Premium for JS)
+   - **URL**: `/{subdomain}/dashboard/directives/`
+   - **Description**: Add custom HTML/CSS/JavaScript to head and footer
+   - **Requires**: Bear Blog Pro for JavaScript injection
+   - **Implementation Priority**: Low (premium feature)
+
+5. **Blog Export/Backup**
+   - **URL**: Unknown (may not exist as dedicated endpoint)
+   - **Description**: Export all blog data for backup or migration
+   - **Implementation Priority**: Low
 
 ## Data Format
 
