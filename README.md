@@ -24,6 +24,10 @@ A Model Context Protocol (MCP) server for interacting with [Bear Blog](https://b
 - **Get Settings**: Retrieve all blog configuration
 - **Update Settings**: Modify blog subdomain, language, analytics, and advanced options
 
+### Home Page Content
+- **Get Home Page**: Retrieve blog title, favicon, meta description, meta image, and landing page content
+- **Update Home Page**: Customize blog title, favicon, meta description, meta image, and home page markdown
+
 ## Installation
 
 ```bash
@@ -91,6 +95,10 @@ fastmcp run src/bearblog_mcp/server.py
 ### Settings Tools
 - `bear_get_blog_settings` - Get current blog configuration
 - `bear_update_blog_settings` - Update blog settings
+
+### Home Page Tools
+- `bear_get_home_page` - Get blog title, favicon, meta description, meta image, and content
+- `bear_update_home_page` - Update blog title, favicon, meta description, meta image, and content
 
 ### Resources
 - `bear://posts` - Formatted list of all posts

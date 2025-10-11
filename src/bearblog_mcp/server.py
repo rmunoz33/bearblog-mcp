@@ -490,5 +490,64 @@ def bear_update_blog_settings(
     }
 
 
+# Home page content tools
+@mcp.tool()
+def bear_get_home_page() -> dict:
+    """Get home page content and metadata.
+
+    Retrieves the blog's home page configuration including title, favicon,
+    meta description, meta image, and the main content displayed on the landing page.
+
+    Returns:
+        Dictionary containing:
+        - title: Blog title
+        - favicon: Favicon emoji or URL
+        - meta_description: Meta description for SEO
+        - meta_image: Meta image URL for social sharing
+        - content: Home page body content (markdown)
+    """
+    client = get_client()
+    return client.get_home_page()
+
+
+@mcp.tool()
+def bear_update_home_page(
+    title: Optional[str] = None,
+    favicon: Optional[str] = None,
+    meta_description: Optional[str] = None,
+    meta_image: Optional[str] = None,
+    content: Optional[str] = None,
+) -> dict:
+    """Update home page content and metadata.
+
+    Customize your blog's landing page. Only provide the fields you want to change.
+
+    Args:
+        title: Blog title shown in browser tab and header (optional)
+        favicon: Favicon emoji (e.g., "🐻") or URL to favicon image (optional)
+        meta_description: Meta description for SEO and social sharing (optional)
+        meta_image: URL to image for social media previews (optional)
+        content: Home page body content in markdown format (optional)
+
+    Returns:
+        Dictionary with:
+        - success: Whether the update succeeded
+        - message: Status message
+    """
+    client = get_client()
+    success = client.update_home_page(
+        title=title,
+        favicon=favicon,
+        meta_description=meta_description,
+        meta_image=meta_image,
+        content=content,
+    )
+
+    return {
+        "success": success,
+        "message": "Home page updated successfully" if success else "Failed to update home page",
+    }
+
+
 if __name__ == "__main__":
     mcp.run()

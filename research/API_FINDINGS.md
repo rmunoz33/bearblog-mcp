@@ -98,8 +98,34 @@ Bear Blog uses Django session-based authentication with CSRF tokens.
   - `meta_tag` - Custom meta tag to inject
   - `robots_txt` - robots.txt content (textarea)
 
+### Email List Management (Premium Feature)
+- **URL**: `/{subdomain}/dashboard/email-list/`
+- **Availability**: Requires Bear Blog Pro subscription ($5/month or $49/year)
+- **Note**: Free tier redirects to upgrade page
+- **Features** (when available):
+  - Email subscriber capture
+  - Newsletter management
+  - Subscriber list management
+
+### Home Page Content
+- **URL**: `/{subdomain}/dashboard/`
+- **Method**: GET/POST
+- **Auth**: Session cookie + CSRF token required
+- **Form Data** (POST):
+  - `csrfmiddlewaretoken`
+  - `header_content` - Newline-separated key-value pairs:
+    - `title`: Blog title (required)
+    - `favicon`: Emoji or URL (optional)
+    - `meta_description`: SEO meta description (optional)
+    - `meta_image`: Social sharing image URL (optional)
+  - `body_content` - Home page markdown content (textarea)
+- **Notes**:
+  - header_content is a contenteditable div, not a textarea
+  - Bear Blog formats it with `<b>` tags on first line and `<br>` between lines
+  - HTML entities are double-encoded in header fields
+  - Body content has single-encoded entities
+
 ### Other Endpoints (Not yet explored)
-- `/{subdomain}/dashboard/` - Home page content
 - `/{subdomain}/dashboard/custom-domain/` - Custom domain settings
 - `/{subdomain}/dashboard/directives/` - Header and footer directives
 
@@ -143,6 +169,10 @@ Markdown format with support for:
 1. `bear_get_blog_settings` - Get current blog settings
 2. `bear_update_blog_settings` - Update blog settings
 
+**Home Page Content:**
+1. `bear_get_home_page` - Get blog title, favicon, meta image, and home page content
+2. `bear_update_home_page` - Update blog title, favicon, meta image, and home page content
+
 ### ✅ Implemented Resources
 1. `bear://posts` - List of all posts
 2. `bear://post/{id}` - Specific post content
@@ -169,3 +199,14 @@ Markdown format with support for:
 - Pages listed at `/{subdomain}/dashboard/pages/`
 - Pages created with `?is_page=True` parameter
 - All CRUD operations identical to posts
+
+**Home Page Content:**
+- Home page uses editable div for header content (not textarea)
+- Header content format: newline-separated key-value pairs (title, favicon, meta_description, meta_image)
+- Bear Blog converts newlines to `<br>` tags and wraps first line's key in `<b>` tags
+- Only the title field gets `<b>` tags, other fields are plain text
+- HTML entities are double-encoded in title/favicon/meta fields in the HTML response
+- Must use double unescape for header fields: `html.unescape(html.unescape(text))`
+- Body content is regular textarea with markdown and needs single unescape
+- When reading: Parse both `<b>key:</b> value` and plain `key: value` formats
+- When writing: Send plain text with newlines, Bear Blog handles formatting

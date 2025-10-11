@@ -1,5 +1,6 @@
 """Bear Blog API client for session-based authentication and requests."""
 
+import html
 import os
 import re
 from typing import Optional
@@ -641,3 +642,144 @@ class BearBlogClient:
                 return False
 
         return True
+
+    # Home page content management
+
+    def get_home_page(self) -> dict:
+        """Get home page content.
+
+        Returns:
+            Dictionary containing:
+            - title: Blog title
+            - favicon: Favicon emoji or URL
+            - meta_image: Meta image URL for social sharing
+            - content: Home page body content (markdown)
+        """
+        self._ensure_authenticated()
+
+        home_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/")
+        response = self.session.get(home_url)
+        response.raise_for_status()
+
+        # Extract header content
+        header_match = re.search(
+            r'<div[^>]*id="header_content"[^>]*>(.*?)</div>', response.text, re.DOTALL
+        )
+
+        home_page = {}
+
+        if header_match:
+            header_html = header_match.group(1)
+
+            # Extract title (double unescape for HTML entities)
+            # Format: <b>title:</b> value<br>
+            title_match = re.search(r'<b>title:</b>\s*([^<]+?)(?:<br>|</div>|\n)', header_html, re.IGNORECASE)
+            if title_match:
+                title_text = title_match.group(1).strip()
+                # Unescape twice due to double-encoding
+                home_page['title'] = html.unescape(html.unescape(title_text))
+            else:
+                home_page['title'] = ""
+
+            # Extract favicon (optional field)
+            # Format can be: <b>favicon:</b> value OR just: favicon: value
+            favicon_match = re.search(r'(?:<b>)?favicon:(?:</b>)?\s*([^<\n]+)', header_html, re.IGNORECASE)
+            if favicon_match:
+                favicon_text = favicon_match.group(1).strip()
+                home_page['favicon'] = html.unescape(html.unescape(favicon_text))
+            else:
+                home_page['favicon'] = ""
+
+            # Extract meta_image (optional field)
+            # Format can be: <b>meta_image:</b> value OR just: meta_image: value
+            meta_image_match = re.search(r'(?:<b>)?meta_image:(?:</b>)?\s*([^<\n]+)', header_html, re.IGNORECASE)
+            if meta_image_match:
+                meta_image_text = meta_image_match.group(1).strip()
+                home_page['meta_image'] = html.unescape(html.unescape(meta_image_text))
+            else:
+                home_page['meta_image'] = ""
+
+            # Extract meta_description (optional field)
+            # Format can be: <b>meta_description:</b> value OR just: meta_description: value
+            meta_desc_match = re.search(r'(?:<b>)?meta_description:(?:</b>)?\s*([^<\n]+)', header_html, re.IGNORECASE)
+            if meta_desc_match:
+                meta_desc_text = meta_desc_match.group(1).strip()
+                # Remove any trailing separator that might have been manually added
+                meta_desc_text = re.sub(r'\s*___\s*$', '', meta_desc_text)
+                home_page['meta_description'] = html.unescape(html.unescape(meta_desc_text))
+            else:
+                home_page['meta_description'] = ""
+
+        # Extract body content (unescape HTML entities)
+        body_match = re.search(
+            r'<textarea[^>]*name="body_content"[^>]*>(.*?)</textarea>', response.text, re.DOTALL
+        )
+        if body_match:
+            # Unescape HTML entities in content (e.g., &quot; -> ")
+            home_page['content'] = html.unescape(body_match.group(1).strip())
+        else:
+            home_page['content'] = ""
+
+        return home_page
+
+    def update_home_page(
+        self,
+        title: Optional[str] = None,
+        favicon: Optional[str] = None,
+        meta_description: Optional[str] = None,
+        meta_image: Optional[str] = None,
+        content: Optional[str] = None,
+    ) -> bool:
+        """Update home page content.
+
+        Args:
+            title: Blog title (optional)
+            favicon: Favicon emoji or URL (optional)
+            meta_description: Meta description for SEO (optional)
+            meta_image: Meta image URL for social sharing (optional)
+            content: Home page body content in markdown (optional)
+
+        Returns:
+            True if update successful
+        """
+        self._ensure_authenticated()
+
+        # Get current content
+        current = self.get_home_page()
+
+        # Build header content (Bear Blog's contenteditable div will format with <b> and <br> tags)
+        header_lines = []
+        header_lines.append(f"title: {title if title is not None else current['title']}")
+
+        favicon_val = favicon if favicon is not None else current['favicon']
+        if favicon_val:
+            header_lines.append(f"favicon: {favicon_val}")
+
+        meta_desc_val = meta_description if meta_description is not None else current['meta_description']
+        if meta_desc_val:
+            header_lines.append(f"meta_description: {meta_desc_val}")
+
+        meta_image_val = meta_image if meta_image is not None else current['meta_image']
+        if meta_image_val:
+            header_lines.append(f"meta_image: {meta_image_val}")
+
+        # Join with newlines - Bear Blog converts these to <b> and <br> tags automatically
+        header_content = "\n".join(header_lines)
+
+        # Submit update
+        home_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/")
+        csrf_token = self._get_csrf_token()
+
+        data = {
+            "csrfmiddlewaretoken": csrf_token,
+            "header_content": header_content,
+            "body_content": content if content is not None else current['content'],
+        }
+
+        response = self.session.post(
+            home_url,
+            data=data,
+            headers={"Referer": home_url},
+        )
+
+        return response.status_code == 200
