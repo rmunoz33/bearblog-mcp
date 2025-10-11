@@ -106,6 +106,17 @@ fastmcp run src/bearblog_mcp/server.py
 - `bear://pages` - Formatted list of all pages
 - `bear://page/{id}` - Individual page content
 
+## Premium Features
+
+This MCP server was developed and tested using a **free Bear Blog account**. Some Bear Blog features require a [Bear Blog Pro subscription](https://bearblog.dev/dashboard/upgrade/) ($5/month or $49/year) and are not currently implemented:
+
+- **Email List Management**: Subscriber capture and newsletter functionality
+- **Media Upload**: Direct file and image uploading via MCP tools
+- **Custom Domains**: Domain configuration tools
+- **Advanced Analytics**: Detailed traffic and engagement metrics
+
+If you have a Bear Blog Pro account and would like these features added, please [open an issue on GitHub](https://github.com/rmunoz33/bearblog-mcp/issues) or reach out to discuss implementation.
+
 ## Testing
 
 Run the test scripts to verify functionality:
