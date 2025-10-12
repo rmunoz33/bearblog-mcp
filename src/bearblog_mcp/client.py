@@ -785,3 +785,54 @@ class BearBlogClient:
         )
 
         return response.status_code == 200
+
+    def get_navigation(self) -> str:
+        """Get navigation links.
+
+        Returns:
+            Navigation content as markdown-formatted string
+        """
+        self._ensure_authenticated()
+
+        nav_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/nav/")
+        response = self.session.get(nav_url)
+        response.raise_for_status()
+
+        # Extract navigation content from textarea
+        nav_match = re.search(
+            r'<textarea[^>]*name="nav"[^>]*>(.*?)</textarea>', response.text, re.DOTALL
+        )
+
+        if nav_match:
+            # Unescape HTML entities
+            return html.unescape(nav_match.group(1).strip())
+
+        return ""
+
+    def update_navigation(self, nav_content: str) -> bool:
+        """Update navigation links.
+
+        Args:
+            nav_content: Navigation content in markdown format
+                        Example: "[Home](/) [Blog](/blog/) [About](/about/)"
+
+        Returns:
+            True if update successful
+        """
+        self._ensure_authenticated()
+
+        nav_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/nav/")
+        csrf_token = self._get_csrf_token()
+
+        data = {
+            "csrfmiddlewaretoken": csrf_token,
+            "nav": nav_content,
+        }
+
+        response = self.session.post(
+            nav_url,
+            data=data,
+            headers={"Referer": nav_url},
+        )
+
+        return response.status_code == 200

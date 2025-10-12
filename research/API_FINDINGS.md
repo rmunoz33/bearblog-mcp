@@ -125,16 +125,25 @@ Bear Blog uses Django session-based authentication with CSRF tokens.
   - HTML entities are double-encoded in header fields
   - Body content has single-encoded entities
 
+### Navigation Management
+- **URL**: `/{subdomain}/dashboard/nav/`
+- **Method**: GET/POST
+- **Auth**: Session cookie + CSRF token required
+- **Form Data** (POST):
+  - `csrfmiddlewaretoken`
+  - `nav` - Navigation content in markdown format
+- **Format**: Markdown link syntax: `[Link Text](url)`
+- **Examples**:
+  - Internal links: `[Home](/) [Blog](/blog/) [About](/about/)`
+  - External links: `[Twitter](https://twitter.com/username)`
+  - Mixed: `[Home](/) [Blog](/blog/) [GitHub](https://github.com/username)`
+- **Note**: HTML entities in navigation content are single-encoded
+
 ### Other Endpoints (Not yet explored)
 
 **Potential Future Work:**
 
-1. **Navigation Management**
-   - **URL**: `/{subdomain}/dashboard/nav/`
-   - **Description**: Manage navigation menu and links
-   - **Implementation Priority**: Medium
-
-2. **Theme/Style Management**
+1. **Theme/Style Management**
    - **URL**: `/{subdomain}/dashboard/styles/`
    - **Description**: Programmatically apply and manage blog themes
    - **Implementation Priority**: Medium
@@ -199,6 +208,10 @@ Markdown format with support for:
 **Home Page Content:**
 1. `bear_get_home_page` - Get blog title, favicon, meta image, and home page content
 2. `bear_update_home_page` - Update blog title, favicon, meta image, and home page content
+
+**Navigation Management:**
+1. `bear_get_navigation` - Get navigation menu links
+2. `bear_update_navigation` - Update navigation menu links
 
 ### ✅ Implemented Resources
 1. `bear://posts` - List of all posts

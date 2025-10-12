@@ -28,6 +28,10 @@ A Model Context Protocol (MCP) server for interacting with [Bear Blog](https://b
 - **Get Home Page**: Retrieve blog title, favicon, meta description, meta image, and landing page content
 - **Update Home Page**: Customize blog title, favicon, meta description, meta image, and home page markdown
 
+### Navigation Management
+- **Get Navigation**: Retrieve navigation menu links in markdown format
+- **Update Navigation**: Customize navigation menu with markdown-formatted links
+
 ## Installation
 
 ```bash
@@ -99,6 +103,10 @@ fastmcp run src/bearblog_mcp/server.py
 ### Home Page Tools
 - `bear_get_home_page` - Get blog title, favicon, meta description, meta image, and content
 - `bear_update_home_page` - Update blog title, favicon, meta description, meta image, and content
+
+### Navigation Tools
+- `bear_get_navigation` - Get navigation menu links
+- `bear_update_navigation` - Update navigation menu with markdown links
 
 ### Resources
 - `bear://posts` - Formatted list of all posts

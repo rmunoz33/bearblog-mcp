@@ -549,5 +549,49 @@ def bear_update_home_page(
     }
 
 
+# Navigation management tools
+@mcp.tool()
+def bear_get_navigation() -> str:
+    """Get navigation links.
+
+    Retrieves the blog's navigation menu content in markdown format.
+    Navigation links appear in the blog's header/menu area.
+
+    Returns:
+        Navigation content as markdown-formatted string.
+        Example: "[Home](/) [Blog](/blog/) [About](/about/)"
+    """
+    client = get_client()
+    return client.get_navigation()
+
+
+@mcp.tool()
+def bear_update_navigation(nav_content: str) -> dict:
+    """Update navigation links.
+
+    Customize the navigation menu that appears on your blog.
+    Use markdown link syntax to define navigation items.
+
+    Args:
+        nav_content: Navigation links in markdown format.
+                    Examples:
+                    - "[Home](/) [Blog](/blog/)"
+                    - "[Home](/) [About](/about/) [Projects](/projects/)"
+                    - "[Home](/) [Twitter](https://twitter.com/username)"
+
+    Returns:
+        Dictionary with:
+        - success: Whether the update succeeded
+        - message: Status message
+    """
+    client = get_client()
+    success = client.update_navigation(nav_content)
+
+    return {
+        "success": success,
+        "message": "Navigation updated successfully" if success else "Failed to update navigation",
+    }
+
+
 if __name__ == "__main__":
     mcp.run()
