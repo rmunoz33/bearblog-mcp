@@ -593,5 +593,83 @@ def bear_update_navigation(nav_content: str) -> dict:
     }
 
 
+# Theme and style management tools
+@mcp.tool()
+def bear_get_styles() -> str:
+    """Get custom CSS styles.
+
+    Retrieves the blog's custom CSS styles from the theme editor.
+    This returns only the custom CSS, not pre-built theme styles.
+
+    Returns:
+        Custom CSS content as string
+    """
+    client = get_client()
+    return client.get_styles()
+
+
+@mcp.tool()
+def bear_update_styles(css_content: str) -> dict:
+    """Update custom CSS styles.
+
+    Customize your blog's appearance with custom CSS.
+    This updates only the custom CSS section, preserving any applied theme.
+
+    Args:
+        css_content: Custom CSS content to apply to the blog
+
+    Returns:
+        Dictionary with:
+        - success: Whether the update succeeded
+        - message: Status message
+    """
+    client = get_client()
+    success = client.update_styles(css_content)
+
+    return {
+        "success": success,
+        "message": "Custom styles updated successfully" if success else "Failed to update styles",
+    }
+
+
+@mcp.tool()
+def bear_list_themes() -> list[str]:
+    """List available pre-built themes.
+
+    Returns a list of all available Bear Blog themes that can be applied.
+    These are pre-designed styles created by the Bear Blog community.
+
+    Returns:
+        List of theme names (e.g., ['default', 'writer', 'sakura', 'water'])
+    """
+    client = get_client()
+    return client.list_themes()
+
+
+@mcp.tool()
+def bear_apply_theme(theme_name: str) -> dict:
+    """Apply a pre-built theme.
+
+    **WARNING**: Applying a theme will OVERWRITE your current custom CSS!
+    If you have custom styles you want to keep, save them first using bear_get_styles.
+
+    Args:
+        theme_name: Name of the theme to apply (use bear_list_themes to see available options)
+                   Examples: 'default', 'writer', 'sakura', 'water', 'archie', 'retro'
+
+    Returns:
+        Dictionary with:
+        - success: Whether the theme was applied successfully
+        - message: Status message
+    """
+    client = get_client()
+    success = client.apply_theme(theme_name)
+
+    return {
+        "success": success,
+        "message": f"Theme '{theme_name}' applied successfully" if success else f"Failed to apply theme '{theme_name}'",
+    }
+
+
 if __name__ == "__main__":
     mcp.run()

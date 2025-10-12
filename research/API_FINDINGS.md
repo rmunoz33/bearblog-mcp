@@ -139,16 +139,35 @@ Bear Blog uses Django session-based authentication with CSRF tokens.
   - Mixed: `[Home](/) [Blog](/blog/) [GitHub](https://github.com/username)`
 - **Note**: HTML entities in navigation content are single-encoded
 
+### Theme/Style Management
+- **URL**: `/{subdomain}/dashboard/styles/`
+- **Method**: GET/POST
+- **Auth**: Session cookie + CSRF token required
+- **Form Data** (POST - Update Custom CSS):
+  - `csrfmiddlewaretoken`
+  - `custom_styles` - Custom CSS content (textarea)
+  - `codemirror_enabled` - Enable CodeMirror editor (checkbox, "on" if checked)
+- **Form Data** (POST - Apply Theme):
+  - `csrfmiddlewaretoken`
+  - `stylesheet` - Theme name (e.g., "default", "writer", "sakura")
+  - **WARNING**: Applying a theme overwrites custom CSS!
+- **Available Themes**: 30 pre-built themes including:
+  - default, plain-html, writer, bahunya, sakura, sakura-vader, water
+  - archie, Bloc, retro, 8bit, bento, breeze, claritas, delightful
+  - docs, grid, hilda, low-vision-reader, msdos, newspaper, os
+  - spilt-tea, starter, terminal, tex, the-bold-type, thoughts
+  - typewriter, vetro
+- **Notes**:
+  - Theme names extracted from hidden inputs with name="stylesheet"
+  - Custom CSS preserved separately from applied theme
+  - CodeMirror provides enhanced code editing experience
+  - HTML entities in custom CSS are single-encoded
+
 ### Other Endpoints (Not yet explored)
 
 **Potential Future Work:**
 
-1. **Theme/Style Management**
-   - **URL**: `/{subdomain}/dashboard/styles/`
-   - **Description**: Programmatically apply and manage blog themes
-   - **Implementation Priority**: Medium
-
-3. **Custom Domain Settings** (Premium)
+1. **Custom Domain Settings** (Premium)
    - **URL**: `/{subdomain}/dashboard/custom-domain/`
    - **Description**: Configure custom domain settings
    - **Requires**: Bear Blog Pro subscription
@@ -212,6 +231,12 @@ Markdown format with support for:
 **Navigation Management:**
 1. `bear_get_navigation` - Get navigation menu links
 2. `bear_update_navigation` - Update navigation menu links
+
+**Theme and Style Management:**
+1. `bear_list_themes` - List all available pre-built themes
+2. `bear_get_styles` - Get current custom CSS
+3. `bear_update_styles` - Update custom CSS
+4. `bear_apply_theme` - Apply a pre-built theme (overwrites custom CSS)
 
 ### ✅ Implemented Resources
 1. `bear://posts` - List of all posts

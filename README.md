@@ -32,6 +32,12 @@ A Model Context Protocol (MCP) server for interacting with [Bear Blog](https://b
 - **Get Navigation**: Retrieve navigation menu links in markdown format
 - **Update Navigation**: Customize navigation menu with markdown-formatted links
 
+### Theme and Style Management
+- **List Themes**: Get all available pre-built themes (30+ community themes)
+- **Get Styles**: Retrieve current custom CSS
+- **Update Styles**: Modify custom CSS to customize appearance
+- **Apply Theme**: Apply a pre-built theme (WARNING: overwrites custom CSS)
+
 ## Installation
 
 ```bash
@@ -107,6 +113,12 @@ fastmcp run src/bearblog_mcp/server.py
 ### Navigation Tools
 - `bear_get_navigation` - Get navigation menu links
 - `bear_update_navigation` - Update navigation menu with markdown links
+
+### Theme and Style Tools
+- `bear_list_themes` - List all available pre-built themes
+- `bear_get_styles` - Get current custom CSS
+- `bear_update_styles` - Update custom CSS
+- `bear_apply_theme` - Apply a pre-built theme (WARNING: overwrites custom CSS)
 
 ### Resources
 - `bear://posts` - Formatted list of all posts

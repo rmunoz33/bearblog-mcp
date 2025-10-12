@@ -836,3 +836,107 @@ class BearBlogClient:
         )
 
         return response.status_code == 200
+
+    def get_styles(self) -> str:
+        """Get custom CSS styles.
+
+        Returns:
+            Custom CSS content as string
+        """
+        self._ensure_authenticated()
+
+        styles_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/styles/")
+        response = self.session.get(styles_url)
+        response.raise_for_status()
+
+        # Extract custom styles from textarea
+        styles_match = re.search(
+            r'<textarea[^>]*name="custom_styles"[^>]*>(.*?)</textarea>',
+            response.text,
+            re.DOTALL,
+        )
+
+        if styles_match:
+            # Unescape HTML entities
+            return html.unescape(styles_match.group(1).strip())
+
+        return ""
+
+    def update_styles(self, css_content: str) -> bool:
+        """Update custom CSS styles.
+
+        Args:
+            css_content: Custom CSS content
+
+        Returns:
+            True if update successful
+        """
+        self._ensure_authenticated()
+
+        styles_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/styles/")
+        csrf_token = self._get_csrf_token()
+
+        data = {
+            "csrfmiddlewaretoken": csrf_token,
+            "custom_styles": css_content,
+            "codemirror_enabled": "on",  # Keep CodeMirror enabled
+        }
+
+        response = self.session.post(
+            styles_url,
+            data=data,
+            headers={"Referer": styles_url},
+        )
+
+        return response.status_code == 200
+
+    def apply_theme(self, theme_name: str) -> bool:
+        """Apply a pre-built theme.
+
+        WARNING: This will overwrite your current custom CSS!
+
+        Args:
+            theme_name: Theme name (e.g., 'default', 'writer', 'sakura', 'water')
+
+        Returns:
+            True if theme applied successfully
+        """
+        self._ensure_authenticated()
+
+        styles_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/styles/")
+        csrf_token = self._get_csrf_token()
+
+        data = {
+            "csrfmiddlewaretoken": csrf_token,
+            "stylesheet": theme_name,
+        }
+
+        response = self.session.post(
+            styles_url,
+            data=data,
+            headers={"Referer": styles_url},
+        )
+
+        return response.status_code == 200
+
+    def list_themes(self) -> list[str]:
+        """Get list of available themes.
+
+        Returns:
+            List of theme names
+        """
+        self._ensure_authenticated()
+
+        styles_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/styles/")
+        response = self.session.get(styles_url)
+        response.raise_for_status()
+
+        # Extract all theme names from hidden inputs
+        theme_matches = re.findall(
+            r'<input type="hidden" name="stylesheet" value="([^"]+)">', response.text
+        )
+
+        # Remove duplicates and sort
+        themes = sorted(set(theme_matches))
+
+        return themes
