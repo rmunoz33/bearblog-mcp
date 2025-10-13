@@ -1,5 +1,9 @@
 # Bear Blog MCP Server
 
+[![PyPI version](https://badge.fury.io/py/bearblog-mcp-server.svg)](https://pypi.org/project/bearblog-mcp-server/)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
 A Model Context Protocol (MCP) server for interacting with [Bear Blog](https://bearblog.dev) programmatically. This allows AI assistants like Claude to manage your Bear Blog posts directly.
 
 ## Features
@@ -40,24 +44,44 @@ A Model Context Protocol (MCP) server for interacting with [Bear Blog](https://b
 
 ## Installation
 
-```bash
-# Using uv (recommended)
-uv pip install -e .
+### Quick Start (Recommended)
 
-# Or using pip
-pip install -e .
+Install and run with `uvx` (zero-install, runs immediately):
+
+```bash
+uvx --from bearblog-mcp-server bearblog-mcp
+```
+
+Or install persistently with `pipx`:
+
+```bash
+pipx install bearblog-mcp-server
+# Then run with:
+bearblog-mcp
+```
+
+### For Development
+
+Clone the repository and install in editable mode:
+
+```bash
+git clone https://github.com/rmunoz33/bearblog-mcp.git
+cd bearblog-mcp
+uv pip install -e .
 ```
 
 ## Configuration
 
-Create a `.env` file in the project root:
+### Environment Variables
 
-```bash
-BEAR_BLOG_EMAIL=your_email@example.com
-BEAR_BLOG_PASSWORD='your_password'
-BEAR_BLOG_SUBDOMAIN=your_subdomain
-BEAR_BLOG_BASE_URL=https://bearblog.dev
-```
+The MCP server requires Bear Blog credentials to be provided as environment variables:
+
+- `BEAR_BLOG_EMAIL` - Your Bear Blog account email
+- `BEAR_BLOG_PASSWORD` - Your Bear Blog account password
+- `BEAR_BLOG_SUBDOMAIN` - Your blog's subdomain (e.g., "myblog" for myblog.bearblog.dev)
+- `BEAR_BLOG_BASE_URL` - Base URL (default: https://bearblog.dev)
+
+**Note**: For passwords with special characters, use single quotes in `.env` files.
 
 **Note**: Use double quotes around the password. If your password contains a dollar sign (`$`), it will be treated as a literal character (python-dotenv does not expand bare `$` variables).
 
@@ -65,23 +89,57 @@ BEAR_BLOG_BASE_URL=https://bearblog.dev
 
 ### With Claude Code
 
-Add to your Claude Code MCP settings:
+Add to your Claude Code MCP settings (`~/.claude.json`):
 
 ```json
 {
   "mcpServers": {
     "bearblog": {
-      "command": "uv",
-      "args": ["run", "fastmcp", "run", "/path/to/thinking-bear/src/bearblog_mcp/server.py"]
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["--from", "bearblog-mcp-server", "bearblog-mcp"],
+      "env": {
+        "BEAR_BLOG_EMAIL": "your_email@example.com",
+        "BEAR_BLOG_PASSWORD": "your_password",
+        "BEAR_BLOG_SUBDOMAIN": "your_subdomain"
+      }
     }
   }
 }
 ```
 
+**Alternative with `pipx` (if installed persistently):**
+
+```json
+{
+  "mcpServers": {
+    "bearblog": {
+      "type": "stdio",
+      "command": "bearblog-mcp",
+      "env": {
+        "BEAR_BLOG_EMAIL": "your_email@example.com",
+        "BEAR_BLOG_PASSWORD": "your_password",
+        "BEAR_BLOG_SUBDOMAIN": "your_subdomain"
+      }
+    }
+  }
+}
+```
+
+After editing the config, restart Claude Code and verify with the `/mcp` command.
+
 ### Standalone
 
+Run the server directly:
+
 ```bash
-fastmcp run src/bearblog_mcp/server.py
+# With uvx (zero-install)
+BEAR_BLOG_EMAIL=your@email.com BEAR_BLOG_PASSWORD=pass BEAR_BLOG_SUBDOMAIN=blog \
+  uvx --from bearblog-mcp-server bearblog-mcp
+
+# Or if installed with pipx
+BEAR_BLOG_EMAIL=your@email.com BEAR_BLOG_PASSWORD=pass BEAR_BLOG_SUBDOMAIN=blog \
+  bearblog-mcp
 ```
 
 ## Available Tools

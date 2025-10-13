@@ -671,5 +671,10 @@ def bear_apply_theme(theme_name: str) -> dict:
     }
 
 
-if __name__ == "__main__":
+def main():
+    """Entry point for the bearblog-mcp console command."""
     mcp.run()
+
+
+if __name__ == "__main__":
+    main()

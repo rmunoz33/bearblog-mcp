@@ -6,12 +6,28 @@ authors = [
     {name = "Rocky Munoz", email = "almostheresy@gmail.com"}
 ]
 readme = "README.md"
+license = {text = "MIT"}
 requires-python = ">=3.10"
+keywords = ["mcp", "bearblog", "blog", "model-context-protocol", "claude", "ai"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: Internet :: WWW/HTTP :: Dynamic Content :: Content Management System",
+]
 dependencies = [
     "fastmcp>=2.0.0",
     "requests>=2.31.0",
     "python-dotenv>=1.0.0",
 ]
+
+[project.scripts]
+bearblog-mcp = "bearblog_mcp.server:main"
 
 [project.optional-dependencies]
 dev = [
