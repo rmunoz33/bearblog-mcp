@@ -13,17 +13,17 @@ mcp = FastMCP("Bear Blog")
 _client: Optional[BearBlogClient] = None
 
 
-def get_client() -> BearBlogClient:
+async def get_client() -> BearBlogClient:
     """Get or create the Bear Blog client instance."""
     global _client
     if _client is None:
         _client = BearBlogClient()
-        _client.authenticate()
+        await _client.authenticate()
     return _client
 
 
 @mcp.tool()
-def bear_list_posts() -> list[dict]:
+async def bear_list_posts() -> list[dict]:
     """List all blog posts with metadata.
 
     Returns a list of posts with their ID, title, publication date, and published status.
@@ -36,12 +36,12 @@ def bear_list_posts() -> list[dict]:
         - date: Publication date (ISO format)
         - published: Whether the post is published
     """
-    client = get_client()
-    return client.list_posts()
+    client = await get_client()
+    return await client.list_posts()
 
 
 @mcp.tool()
-def bear_get_post(post_id: str) -> dict:
+async def bear_get_post(post_id: str) -> dict:
     """Get full content of a specific blog post.
 
     Retrieves all details of a post including title, slug, content, and metadata.
@@ -59,12 +59,12 @@ def bear_get_post(post_id: str) -> dict:
         - content: Full post content in markdown
         - published: Whether the post is currently published
     """
-    client = get_client()
-    return client.get_post(post_id)
+    client = await get_client()
+    return await client.get_post(post_id)
 
 
 @mcp.tool()
-def bear_update_post(
+async def bear_update_post(
     post_id: str,
     title: Optional[str] = None,
     slug: Optional[str] = None,
@@ -90,8 +90,8 @@ def bear_update_post(
         - success: Whether the update succeeded
         - message: Status message
     """
-    client = get_client()
-    success = client.update_post(
+    client = await get_client()
+    success = await client.update_post(
         post_id=post_id,
         title=title,
         slug=slug,
@@ -107,7 +107,7 @@ def bear_update_post(
 
 
 @mcp.tool()
-def bear_create_post(
+async def bear_create_post(
     title: str, content: str, slug: Optional[str] = None, publish: bool = False
 ) -> dict:
     """Create a new blog post.
@@ -127,8 +127,8 @@ def bear_create_post(
         - post_id: ID of the newly created post (if successful)
         - message: Status message
     """
-    client = get_client()
-    post_id = client.create_post(title=title, content=content, slug=slug, publish=publish)
+    client = await get_client()
+    post_id = await client.create_post(title=title, content=content, slug=slug, publish=publish)
 
     if post_id:
         return {
@@ -141,7 +141,7 @@ def bear_create_post(
 
 
 @mcp.tool()
-def bear_delete_post(post_id: str) -> dict:
+async def bear_delete_post(post_id: str) -> dict:
     """Delete a blog post permanently.
 
     **WARNING**: This action cannot be undone! The post will be permanently deleted.
@@ -154,8 +154,8 @@ def bear_delete_post(post_id: str) -> dict:
         - success: Whether the deletion succeeded
         - message: Status message
     """
-    client = get_client()
-    success = client.delete_post(post_id)
+    client = await get_client()
+    success = await client.delete_post(post_id)
 
     return {
         "success": success,
@@ -164,7 +164,7 @@ def bear_delete_post(post_id: str) -> dict:
 
 
 @mcp.tool()
-def bear_publish_post(post_id: str, publish: bool = True) -> dict:
+async def bear_publish_post(post_id: str, publish: bool = True) -> dict:
     """Publish or unpublish a blog post.
 
     Toggle the publication status of a post without changing its content.
@@ -178,8 +178,8 @@ def bear_publish_post(post_id: str, publish: bool = True) -> dict:
         - success: Whether the operation succeeded
         - message: Status message
     """
-    client = get_client()
-    success = client.update_post(post_id=post_id, publish=publish)
+    client = await get_client()
+    success = await client.update_post(post_id=post_id, publish=publish)
 
     action = "published" if publish else "unpublished"
     return {
@@ -190,10 +190,10 @@ def bear_publish_post(post_id: str, publish: bool = True) -> dict:
 
 # Resources for listing posts
 @mcp.resource("bear://posts")
-def list_posts_resource() -> str:
+async def list_posts_resource() -> str:
     """Get a formatted list of all blog posts."""
-    client = get_client()
-    posts = client.list_posts()
+    client = await get_client()
+    posts = await client.list_posts()
 
     lines = ["# Bear Blog Posts\n"]
     for post in posts:
@@ -204,10 +204,10 @@ def list_posts_resource() -> str:
 
 
 @mcp.resource("bear://post/{post_id}")
-def get_post_resource(post_id: str) -> str:
+async def get_post_resource(post_id: str) -> str:
     """Get full content of a specific post."""
-    client = get_client()
-    post = client.get_post(post_id)
+    client = await get_client()
+    post = await client.get_post(post_id)
 
     lines = [
         f"# {post['title']}\n",
@@ -223,7 +223,7 @@ def get_post_resource(post_id: str) -> str:
 
 # Page management tools
 @mcp.tool()
-def bear_list_pages() -> list[dict]:
+async def bear_list_pages() -> list[dict]:
     """List all pages with metadata.
 
     Pages are static content like About, Contact, etc. (as opposed to blog posts).
@@ -235,12 +235,12 @@ def bear_list_pages() -> list[dict]:
         - date: Last modified date (ISO format)
         - published: Whether the page is published
     """
-    client = get_client()
-    return client.list_pages()
+    client = await get_client()
+    return await client.list_pages()
 
 
 @mcp.tool()
-def bear_get_page(page_id: str) -> dict:
+async def bear_get_page(page_id: str) -> dict:
     """Get full content of a specific page.
 
     Args:
@@ -255,12 +255,12 @@ def bear_get_page(page_id: str) -> dict:
         - content: Full page content in markdown
         - published: Whether the page is currently published
     """
-    client = get_client()
-    return client.get_page(page_id)
+    client = await get_client()
+    return await client.get_page(page_id)
 
 
 @mcp.tool()
-def bear_create_page(
+async def bear_create_page(
     title: str, content: str, slug: Optional[str] = None, publish: bool = False
 ) -> dict:
     """Create a new page.
@@ -279,8 +279,8 @@ def bear_create_page(
         - page_id: ID of the newly created page (if successful)
         - message: Status message
     """
-    client = get_client()
-    page_id = client.create_page(title=title, content=content, slug=slug, publish=publish)
+    client = await get_client()
+    page_id = await client.create_page(title=title, content=content, slug=slug, publish=publish)
 
     if page_id:
         return {
@@ -293,7 +293,7 @@ def bear_create_page(
 
 
 @mcp.tool()
-def bear_update_page(
+async def bear_update_page(
     page_id: str,
     title: Optional[str] = None,
     slug: Optional[str] = None,
@@ -318,8 +318,8 @@ def bear_update_page(
         - success: Whether the update succeeded
         - message: Status message
     """
-    client = get_client()
-    success = client.update_page(
+    client = await get_client()
+    success = await client.update_page(
         page_id=page_id,
         title=title,
         slug=slug,
@@ -335,7 +335,7 @@ def bear_update_page(
 
 
 @mcp.tool()
-def bear_delete_page(page_id: str) -> dict:
+async def bear_delete_page(page_id: str) -> dict:
     """Delete a page permanently.
 
     **WARNING**: This action cannot be undone! The page will be permanently deleted.
@@ -348,8 +348,8 @@ def bear_delete_page(page_id: str) -> dict:
         - success: Whether the deletion succeeded
         - message: Status message
     """
-    client = get_client()
-    success = client.delete_page(page_id)
+    client = await get_client()
+    success = await client.delete_page(page_id)
 
     return {
         "success": success,
@@ -358,7 +358,7 @@ def bear_delete_page(page_id: str) -> dict:
 
 
 @mcp.tool()
-def bear_publish_page(page_id: str, publish: bool = True) -> dict:
+async def bear_publish_page(page_id: str, publish: bool = True) -> dict:
     """Publish or unpublish a page.
 
     Toggle the publication status of a page without changing its content.
@@ -372,8 +372,8 @@ def bear_publish_page(page_id: str, publish: bool = True) -> dict:
         - success: Whether the operation succeeded
         - message: Status message
     """
-    client = get_client()
-    success = client.update_page(page_id=page_id, publish=publish)
+    client = await get_client()
+    success = await client.update_page(page_id=page_id, publish=publish)
 
     action = "published" if publish else "unpublished"
     return {
@@ -384,10 +384,10 @@ def bear_publish_page(page_id: str, publish: bool = True) -> dict:
 
 # Resources for pages
 @mcp.resource("bear://pages")
-def list_pages_resource() -> str:
+async def list_pages_resource() -> str:
     """Get a formatted list of all pages."""
-    client = get_client()
-    pages = client.list_pages()
+    client = await get_client()
+    pages = await client.list_pages()
 
     lines = ["# Bear Blog Pages\n"]
     for page in pages:
@@ -398,10 +398,10 @@ def list_pages_resource() -> str:
 
 
 @mcp.resource("bear://page/{page_id}")
-def get_page_resource(page_id: str) -> str:
+async def get_page_resource(page_id: str) -> str:
     """Get full content of a specific page."""
-    client = get_client()
-    page = client.get_page(page_id)
+    client = await get_client()
+    page = await client.get_page(page_id)
 
     lines = [
         f"# {page['title']}\n",
@@ -417,7 +417,7 @@ def get_page_resource(page_id: str) -> str:
 
 # Blog settings tools
 @mcp.tool()
-def bear_get_blog_settings() -> dict:
+async def bear_get_blog_settings() -> dict:
     """Get current blog settings.
 
     Retrieves all blog configuration including subdomain, language, analytics settings,
@@ -435,12 +435,12 @@ def bear_get_blog_settings() -> dict:
         - meta_tag: Custom meta tag
         - robots_txt: robots.txt content
     """
-    client = get_client()
-    return client.get_blog_settings()
+    client = await get_client()
+    return await client.get_blog_settings()
 
 
 @mcp.tool()
-def bear_update_blog_settings(
+async def bear_update_blog_settings(
     subdomain: Optional[str] = None,
     lang: Optional[str] = None,
     analytics_active: Optional[bool] = None,
@@ -471,8 +471,8 @@ def bear_update_blog_settings(
         - success: Whether the update succeeded
         - message: Status message
     """
-    client = get_client()
-    success = client.update_blog_settings(
+    client = await get_client()
+    success = await client.update_blog_settings(
         subdomain=subdomain,
         lang=lang,
         analytics_active=analytics_active,
@@ -486,13 +486,17 @@ def bear_update_blog_settings(
 
     return {
         "success": success,
-        "message": "Blog settings updated successfully" if success else "Failed to update blog settings",
+        "message": (
+            "Blog settings updated successfully"
+            if success
+            else "Failed to update blog settings"
+        ),
     }
 
 
 # Home page content tools
 @mcp.tool()
-def bear_get_home_page() -> dict:
+async def bear_get_home_page() -> dict:
     """Get home page content and metadata.
 
     Retrieves the blog's home page configuration including title, favicon,
@@ -506,12 +510,12 @@ def bear_get_home_page() -> dict:
         - meta_image: Meta image URL for social sharing
         - content: Home page body content (markdown)
     """
-    client = get_client()
-    return client.get_home_page()
+    client = await get_client()
+    return await client.get_home_page()
 
 
 @mcp.tool()
-def bear_update_home_page(
+async def bear_update_home_page(
     title: Optional[str] = None,
     favicon: Optional[str] = None,
     meta_description: Optional[str] = None,
@@ -534,8 +538,8 @@ def bear_update_home_page(
         - success: Whether the update succeeded
         - message: Status message
     """
-    client = get_client()
-    success = client.update_home_page(
+    client = await get_client()
+    success = await client.update_home_page(
         title=title,
         favicon=favicon,
         meta_description=meta_description,
@@ -551,7 +555,7 @@ def bear_update_home_page(
 
 # Navigation management tools
 @mcp.tool()
-def bear_get_navigation() -> str:
+async def bear_get_navigation() -> str:
     """Get navigation links.
 
     Retrieves the blog's navigation menu content in markdown format.
@@ -561,12 +565,12 @@ def bear_get_navigation() -> str:
         Navigation content as markdown-formatted string.
         Example: "[Home](/) [Blog](/blog/) [About](/about/)"
     """
-    client = get_client()
-    return client.get_navigation()
+    client = await get_client()
+    return await client.get_navigation()
 
 
 @mcp.tool()
-def bear_update_navigation(nav_content: str) -> dict:
+async def bear_update_navigation(nav_content: str) -> dict:
     """Update navigation links.
 
     Customize the navigation menu that appears on your blog.
@@ -584,8 +588,8 @@ def bear_update_navigation(nav_content: str) -> dict:
         - success: Whether the update succeeded
         - message: Status message
     """
-    client = get_client()
-    success = client.update_navigation(nav_content)
+    client = await get_client()
+    success = await client.update_navigation(nav_content)
 
     return {
         "success": success,
@@ -595,7 +599,7 @@ def bear_update_navigation(nav_content: str) -> dict:
 
 # Theme and style management tools
 @mcp.tool()
-def bear_get_styles() -> str:
+async def bear_get_styles() -> str:
     """Get custom CSS styles.
 
     Retrieves the blog's custom CSS styles from the theme editor.
@@ -604,12 +608,12 @@ def bear_get_styles() -> str:
     Returns:
         Custom CSS content as string
     """
-    client = get_client()
-    return client.get_styles()
+    client = await get_client()
+    return await client.get_styles()
 
 
 @mcp.tool()
-def bear_update_styles(css_content: str) -> dict:
+async def bear_update_styles(css_content: str) -> dict:
     """Update custom CSS styles.
 
     Customize your blog's appearance with custom CSS.
@@ -623,8 +627,8 @@ def bear_update_styles(css_content: str) -> dict:
         - success: Whether the update succeeded
         - message: Status message
     """
-    client = get_client()
-    success = client.update_styles(css_content)
+    client = await get_client()
+    success = await client.update_styles(css_content)
 
     return {
         "success": success,
@@ -633,7 +637,7 @@ def bear_update_styles(css_content: str) -> dict:
 
 
 @mcp.tool()
-def bear_list_themes() -> list[str]:
+async def bear_list_themes() -> list[str]:
     """List available pre-built themes.
 
     Returns a list of all available Bear Blog themes that can be applied.
@@ -642,12 +646,12 @@ def bear_list_themes() -> list[str]:
     Returns:
         List of theme names (e.g., ['default', 'writer', 'sakura', 'water'])
     """
-    client = get_client()
-    return client.list_themes()
+    client = await get_client()
+    return await client.list_themes()
 
 
 @mcp.tool()
-def bear_apply_theme(theme_name: str) -> dict:
+async def bear_apply_theme(theme_name: str) -> dict:
     """Apply a pre-built theme.
 
     **WARNING**: Applying a theme will OVERWRITE your current custom CSS!
@@ -662,12 +666,16 @@ def bear_apply_theme(theme_name: str) -> dict:
         - success: Whether the theme was applied successfully
         - message: Status message
     """
-    client = get_client()
-    success = client.apply_theme(theme_name)
+    client = await get_client()
+    success = await client.apply_theme(theme_name)
 
     return {
         "success": success,
-        "message": f"Theme '{theme_name}' applied successfully" if success else f"Failed to apply theme '{theme_name}'",
+        "message": (
+            f"Theme '{theme_name}' applied successfully"
+            if success
+            else f"Failed to apply theme '{theme_name}'"
+        ),
     }
 
 
