@@ -46,19 +46,21 @@ A Model Context Protocol (MCP) server for interacting with [Bear Blog](https://b
 
 ### Quick Start (Recommended)
 
-Install and run with `uvx` (zero-install, runs immediately):
-
-```bash
-uvx --from bearblog-mcp-server bearblog-mcp
-```
-
-Or install persistently with `pipx`:
+Install with `pipx`:
 
 ```bash
 pipx install bearblog-mcp-server
-# Then run with:
-bearblog-mcp
+playwright install chromium
 ```
+
+Or with `uv`:
+
+```bash
+uv pip install bearblog-mcp-server
+playwright install chromium
+```
+
+The `playwright install chromium` step downloads the Chromium browser (~160MB) that the MCP server uses to interact with Bear Blog. This only needs to be done once.
 
 ### For Development
 
@@ -68,6 +70,7 @@ Clone the repository and install in editable mode:
 git clone https://github.com/rmunoz33/bearblog-mcp.git
 cd bearblog-mcp
 uv pip install -e .
+playwright install chromium
 ```
 
 ## Configuration
@@ -80,35 +83,15 @@ The MCP server requires Bear Blog credentials to be provided as environment vari
 - `BEAR_BLOG_PASSWORD` - Your Bear Blog account password
 - `BEAR_BLOG_SUBDOMAIN` - Your blog's subdomain (e.g., "myblog" for myblog.bearblog.dev)
 - `BEAR_BLOG_BASE_URL` - Base URL (default: https://bearblog.dev)
+- `BEAR_BLOG_STATE_PATH` - Path to session state file (default: `~/.bearblog-session.json`)
 
-**Note**: For passwords with special characters, use single quotes in `.env` files.
-
-**Note**: Use double quotes around the password. If your password contains a dollar sign (`$`), it will be treated as a literal character (python-dotenv does not expand bare `$` variables).
+**Note**: For passwords with special characters, wrap them in single quotes in `.env` files (e.g., `BEAR_BLOG_PASSWORD='p@ss$word'`). Python-dotenv does not expand `$` variables, so dollar signs are treated as literals.
 
 ## Usage
 
 ### With Claude Code
 
 Add to your Claude Code MCP settings (`~/.claude.json`):
-
-```json
-{
-  "mcpServers": {
-    "bearblog": {
-      "type": "stdio",
-      "command": "uvx",
-      "args": ["--from", "bearblog-mcp-server", "bearblog-mcp"],
-      "env": {
-        "BEAR_BLOG_EMAIL": "your_email@example.com",
-        "BEAR_BLOG_PASSWORD": "your_password",
-        "BEAR_BLOG_SUBDOMAIN": "your_subdomain"
-      }
-    }
-  }
-}
-```
-
-**Alternative with `pipx` (if installed persistently):**
 
 ```json
 {
@@ -133,11 +116,6 @@ After editing the config, restart Claude Code and verify with the `/mcp` command
 Run the server directly:
 
 ```bash
-# With uvx (zero-install)
-BEAR_BLOG_EMAIL=your@email.com BEAR_BLOG_PASSWORD=pass BEAR_BLOG_SUBDOMAIN=blog \
-  uvx --from bearblog-mcp-server bearblog-mcp
-
-# Or if installed with pipx
 BEAR_BLOG_EMAIL=your@email.com BEAR_BLOG_PASSWORD=pass BEAR_BLOG_SUBDOMAIN=blog \
   bearblog-mcp
 ```
