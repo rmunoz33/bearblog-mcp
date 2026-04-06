@@ -45,7 +45,7 @@ making it easier to work on content iteratively.
 
 - Test changes locally before committing
 - Verify MCP server starts without errors
-- Test authentication flow after changes to client.py
+- Test cookie-based authentication after changes to client.py (requires BEAR_BLOG_SESSION_ID and BEAR_BLOG_CSRF_TOKEN)
 - Validate HTML parsing logic with actual Bear Blog responses
 
 ## Pull Requests
