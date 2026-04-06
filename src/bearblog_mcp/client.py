@@ -1,217 +1,105 @@
-"""Bear Blog API client using Playwright for browser-based authentication and requests."""
+"""Bear Blog API client using requests with manual session cookies."""
 
-import asyncio
-import glob
 import html
-import json
 import os
-import platform
 import re
-import subprocess
-import sys
-from pathlib import Path
 from typing import Optional
 from urllib.parse import urljoin
 
+import requests
 from dotenv import load_dotenv
-from playwright.async_api import Browser, BrowserContext, Page, async_playwright
 
 load_dotenv(override=True)
 
-# Default path for persisting browser session state
-DEFAULT_STATE_PATH = Path.home() / ".bearblog-session.json"
-
-# Default path for the Chromium user data directory (persistent profile)
-DEFAULT_CHROME_PROFILE = Path.home() / ".bearblog-chrome-profile"
-
-# Default CDP port for the Chromium subprocess
-_CDP_PORT = 9222
-
-
-def _find_playwright_chromium() -> str:
-    """Find the Chromium binary installed by Playwright.
-
-    Returns:
-        Path to Chromium executable
-
-    Raises:
-        FileNotFoundError: If Playwright's Chromium is not installed
-    """
-    system = platform.system()
-
-    if system == "Darwin":
-        cache_dir = Path.home() / "Library" / "Caches" / "ms-playwright"
-        pattern = str(
-            cache_dir / "chromium-*" / "chrome-mac-*"
-            / "Google Chrome for Testing.app" / "Contents" / "MacOS"
-            / "Google Chrome for Testing"
-        )
-    elif system == "Linux":
-        cache_dir = Path.home() / ".cache" / "ms-playwright"
-        pattern = str(cache_dir / "chromium-*" / "chrome-linux" / "chrome")
-    elif system == "Windows":
-        cache_dir = Path(os.environ.get("LOCALAPPDATA", "")) / "ms-playwright"
-        pattern = str(cache_dir / "chromium-*" / "chrome-win" / "chrome.exe")
-    else:
-        raise FileNotFoundError(f"Unsupported platform: {system}")
-
-    matches = sorted(glob.glob(pattern))
-    if matches:
-        return matches[-1]
-
-    raise FileNotFoundError(
-        "Playwright's Chromium is not installed. Run: playwright install chromium"
-    )
-
-
-def _start_window_hider():
-    """Continuously hide the 'Google Chrome for Testing' window on macOS.
-
-    Runs in a background thread for the first few seconds after launch to
-    ensure the window stays hidden even as pages load and Cloudflare
-    challenges resolve.
-    """
-    if platform.system() != "Darwin":
-        return
-
-    import threading
-    import time
-
-    def _hide_loop():
-        script = (
-            'tell application "System Events"\n'
-            '  if exists process "Google Chrome for Testing" then\n'
-            '    set visible of process "Google Chrome for Testing" to false\n'
-            '  end if\n'
-            'end tell'
-        )
-        for _ in range(20):
-            subprocess.run(["osascript", "-e", script], capture_output=True)
-            time.sleep(0.5)
-
-    thread = threading.Thread(target=_hide_loop, daemon=True)
-    thread.start()
+_USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+)
 
 
 class BearBlogClient:
-    """Client for interacting with Bear Blog's web interface via Playwright."""
+    """Client for interacting with Bear Blog's web interface via requests.
+
+    Requires manual session cookies obtained from a browser login.
+    Set BEAR_BLOG_SESSION_ID and BEAR_BLOG_CSRF_TOKEN environment variables
+    (or pass them to the constructor).
+    """
 
     def __init__(
         self,
-        email: Optional[str] = None,
-        password: Optional[str] = None,
         subdomain: Optional[str] = None,
         base_url: Optional[str] = None,
-        state_path: Optional[str] = None,
+        session_id: Optional[str] = None,
+        csrf_token: Optional[str] = None,
     ):
         """Initialize the Bear Blog client.
 
         Args:
-            email: Bear Blog account email (defaults to BEAR_BLOG_EMAIL env var)
-            password: Bear Blog account password (defaults to BEAR_BLOG_PASSWORD env var)
             subdomain: Blog subdomain (defaults to BEAR_BLOG_SUBDOMAIN env var)
             base_url: Base URL for Bear Blog (defaults to BEAR_BLOG_BASE_URL env var)
-            state_path: Path for session state file (defaults to BEAR_BLOG_STATE_PATH env var)
+            session_id: Django session ID cookie (defaults to BEAR_BLOG_SESSION_ID env var)
+            csrf_token: Django CSRF token cookie (defaults to BEAR_BLOG_CSRF_TOKEN env var)
         """
-        self.email = email or os.getenv("BEAR_BLOG_EMAIL")
-        self.password = password or os.getenv("BEAR_BLOG_PASSWORD")
         self.subdomain = subdomain or os.getenv("BEAR_BLOG_SUBDOMAIN")
         self.base_url = base_url or os.getenv("BEAR_BLOG_BASE_URL", "https://bearblog.dev")
-        self.state_path = Path(
-            state_path or os.getenv("BEAR_BLOG_STATE_PATH", str(DEFAULT_STATE_PATH))
-        )
+        self._session_id = session_id or os.getenv("BEAR_BLOG_SESSION_ID")
+        self._csrf_token = csrf_token or os.getenv("BEAR_BLOG_CSRF_TOKEN")
 
-        if not all([self.email, self.password, self.subdomain]):
+        if not self.subdomain:
             raise ValueError(
-                "Email, password, and subdomain must be provided or set in environment variables"
+                "Subdomain must be provided or set via BEAR_BLOG_SUBDOMAIN env var"
+            )
+        if not self._session_id or not self._csrf_token:
+            raise ValueError(
+                "Session cookies required. Log into bearblog.dev in your browser, "
+                "then copy sessionid and csrftoken from DevTools > Application > Cookies. "
+                "Set them as BEAR_BLOG_SESSION_ID and BEAR_BLOG_CSRF_TOKEN env vars."
             )
 
-        self._playwright = None
-        self._browser: Optional[Browser] = None
-        self._context: Optional[BrowserContext] = None
-        self._page: Optional[Page] = None
-        self._chrome_proc: Optional[subprocess.Popen] = None
-        self._authenticated = False
+        self._session = requests.Session()
+        self._session.cookies.set("sessionid", self._session_id, domain="bearblog.dev")
+        self._session.cookies.set("csrftoken", self._csrf_token, domain="bearblog.dev")
+        self._session.headers.update({
+            "User-Agent": _USER_AGENT,
+            "Referer": self.base_url,
+        })
 
-    async def _ensure_browser(self):
-        """Launch Chromium as a subprocess and connect Playwright via CDP.
+    async def authenticate(self) -> bool:
+        """Verify that the session cookies are valid.
 
-        Chromium is launched as a regular process (not by Playwright) so that
-        Cloudflare cannot detect automation markers. Playwright connects to
-        it over the Chrome DevTools Protocol.
+        Returns:
+            True if the session is valid
         """
-        if self._browser is not None:
-            return
+        url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/")
+        resp = self._session.get(url, allow_redirects=False)
 
-        chromium_path = _find_playwright_chromium()
-        profile_dir = str(DEFAULT_CHROME_PROFILE)
+        if resp.status_code == 200 and "dashboard" in resp.text.lower():
+            return True
 
-        self._chrome_proc = subprocess.Popen(
-            [
-                chromium_path,
-                f"--remote-debugging-port={_CDP_PORT}",
-                f"--user-data-dir={profile_dir}",
-                "--no-first-run",
-                "--no-default-browser-check",
-            ],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-
-        # Start hiding the Chromium window in the background
-        _start_window_hider()
-
-        # Wait for Chromium to start and open the debugging port
-        await asyncio.sleep(2)
-
-        self._playwright = await async_playwright().start()
-        self._browser = await self._playwright.chromium.connect_over_cdp(
-            f"http://localhost:{_CDP_PORT}"
-        )
-
-        self._context = self._browser.contexts[0]
-        self._page = await self._context.new_page()
-
-    async def _wait_for_cloudflare(self):
-        """Wait for a Cloudflare challenge to resolve if one is present."""
-        title = await self._page.title()
-        if "just a moment" not in title.lower():
-            return
-
-        print("Waiting for Cloudflare verification...", file=sys.stderr)
-        try:
-            await self._page.wait_for_function(
-                "() => !document.title.toLowerCase().includes('just a moment')",
-                timeout=30000,
-            )
-        except Exception:
+        if resp.status_code == 302:
             raise RuntimeError(
-                "Cloudflare challenge did not resolve. Please try again later."
+                "Session cookies are expired or invalid. "
+                "Log into bearblog.dev in your browser and update "
+                "BEAR_BLOG_SESSION_ID and BEAR_BLOG_CSRF_TOKEN."
             )
 
-    async def _save_state(self):
-        """Save browser session state to disk."""
-        if self._context is not None:
-            state = await self._context.storage_state()
-            self.state_path.parent.mkdir(parents=True, exist_ok=True)
-            self.state_path.write_text(json.dumps(state))
+        raise RuntimeError(f"Unexpected response: {resp.status_code}")
 
-    async def _get_page_html(self, url: str) -> str:
-        """Navigate to a URL and return the page HTML.
+    def _get_page_html(self, url: str) -> str:
+        """Fetch a page and return its HTML.
 
         Args:
-            url: Full URL to navigate to
+            url: Full URL to fetch
 
         Returns:
             Page HTML content
         """
-        await self._ensure_browser()
-        await self._page.goto(url, wait_until="domcontentloaded", timeout=60000)
-        await self._wait_for_cloudflare()
-        return await self._page.content()
+        resp = self._session.get(url)
+        resp.raise_for_status()
+        return resp.text
 
-    async def _submit_form(self, url: str, data: dict) -> dict:
-        """Submit a form via JavaScript fetch and return the result.
+    def _submit_form(self, url: str, data: dict) -> dict:
+        """Submit a form via POST and return the result.
 
         Args:
             url: The form action URL
@@ -220,84 +108,14 @@ class BearBlogClient:
         Returns:
             Dictionary with 'status', 'url' (final URL after redirects), and 'html'
         """
-        await self._ensure_browser()
+        resp = self._session.post(url, data=data)
+        return {"status": resp.status_code, "url": str(resp.url), "html": resp.text}
 
-        # Navigate to the page first to ensure we're on the right origin
-        current_url = self._page.url
-        if not current_url.startswith(self.base_url):
-            await self._page.goto(url, wait_until="domcontentloaded")
-            await self._wait_for_cloudflare()
+    def _get_csrf_token(self) -> str:
+        """Return the CSRF token from the session cookies."""
+        return self._csrf_token
 
-        result = await self._page.evaluate(
-            """async ([url, data]) => {
-                const formData = new URLSearchParams();
-                for (const [key, value] of Object.entries(data)) {
-                    formData.append(key, value);
-                }
-                const resp = await fetch(url, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded',
-                    },
-                    body: formData.toString(),
-                });
-                const text = await resp.text();
-                return { status: resp.status, url: resp.url, html: text };
-            }""",
-            [url, data],
-        )
-        return result
-
-    async def _get_csrf_token(self) -> str:
-        """Extract CSRF token from the current page cookies."""
-        await self._ensure_browser()
-        cookies = await self._context.cookies()
-        for cookie in cookies:
-            if cookie["name"] == "csrftoken":
-                return cookie["value"]
-        return ""
-
-    async def authenticate(self) -> bool:
-        """Authenticate with Bear Blog and establish session.
-
-        Returns:
-            True if authentication successful, False otherwise
-        """
-        await self._ensure_browser()
-
-        login_url = urljoin(self.base_url, "/accounts/login/")
-
-        # Navigate to login page
-        await self._page.goto(login_url, wait_until="domcontentloaded", timeout=60000)
-        await self._wait_for_cloudflare()
-
-        # Check if we're already logged in (redirected away from login)
-        if "/accounts/login" not in self._page.url:
-            self._authenticated = True
-            await self._save_state()
-            return True
-
-        # Fill and submit the login form
-        await self._page.fill('input[name="login"]', self.email)
-        await self._page.fill('input[name="password"]', self.password)
-        await self._page.click('button[type="submit"], input[type="submit"]')
-        await self._page.wait_for_load_state("domcontentloaded")
-
-        # Check for login errors
-        page_html = await self._page.content()
-        has_error = '<ul class="errorlist">' in page_html
-        self._authenticated = not has_error
-
-        if self._authenticated:
-            await self._save_state()
-
-        return self._authenticated
-
-    async def _ensure_authenticated(self):
-        """Ensure the client is authenticated, authenticate if not."""
-        if not self._authenticated:
-            if not await self.authenticate():
-                raise RuntimeError("Failed to authenticate with Bear Blog")
+    # Post management
 
     async def list_posts(self) -> list[dict]:
         """List all blog posts.
@@ -305,12 +123,9 @@ class BearBlogClient:
         Returns:
             List of post dictionaries with id, title, date, and published status
         """
-        await self._ensure_authenticated()
-
         posts_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/posts/")
-        response_html = await self._get_page_html(posts_url)
+        response_html = self._get_page_html(posts_url)
 
-        # Parse post list from HTML
         posts = []
         post_pattern = r'<a href="/[^/]+/dashboard/posts/([^/]+)/">\s*([^<]+)</a>'
         date_pattern = r'<time datetime="([^"]+)">'
@@ -355,12 +170,9 @@ class BearBlogClient:
         Returns:
             Dictionary with title, slug, published_date, content, and published status
         """
-        await self._ensure_authenticated()
-
         post_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/posts/{post_id}/")
-        response_html = await self._get_page_html(post_url)
+        response_html = self._get_page_html(post_url)
 
-        # Extract header content (title, slug, published_date)
         header_match = re.search(
             r'<div[^>]*id="header_content"[^>]*>(.*?)</div>', response_html, re.DOTALL
         )
@@ -369,19 +181,16 @@ class BearBlogClient:
 
         header_html = header_match.group(1)
 
-        # Parse header fields (unescape HTML entities)
         title_match = re.search(r"<b>title:</b>\s*([^<\n]+)", header_html)
         slug_match = re.search(r"<b>link:</b>\s*([^<\n]+)", header_html)
         date_match = re.search(r'<span id="published-date">([^<]+)</span>', header_html)
 
-        # Extract body content (unescape HTML entities)
         body_match = re.search(
             r'<textarea[^>]*name="body_content"[^>]*>(.*?)</textarea>', response_html, re.DOTALL
         )
         if not body_match:
             raise ValueError("Could not find body content in post")
 
-        # Extract publish status
         publish_match = re.search(r'name="publish"[^>]*value="([^"]+)"', response_html)
 
         return {
@@ -415,12 +224,8 @@ class BearBlogClient:
         Returns:
             True if update successful
         """
-        await self._ensure_authenticated()
-
-        # Get current post data
         current = await self.get_post(post_id)
 
-        # Use provided values or fall back to current
         title = title if title is not None else current["title"]
         slug = slug if slug is not None else current["slug"]
         content = content if content is not None else current["content"]
@@ -429,12 +234,10 @@ class BearBlogClient:
         )
         publish = publish if publish is not None else current["published"]
 
-        # Build header content
         header_content = f"title: {title}\r\nlink: {slug}\r\npublished_date: {published_date}"
 
-        # Submit update
         post_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/posts/{post_id}/")
-        csrf_token = await self._get_csrf_token()
+        csrf_token = self._get_csrf_token()
 
         data = {
             "csrfmiddlewaretoken": csrf_token,
@@ -443,7 +246,7 @@ class BearBlogClient:
             "publish": "true" if publish else "false",
         }
 
-        result = await self._submit_form(post_url, data)
+        result = self._submit_form(post_url, data)
         return result["status"] == 200
 
     async def create_post(
@@ -460,13 +263,8 @@ class BearBlogClient:
         Returns:
             Post ID if successful, None otherwise
         """
-        await self._ensure_authenticated()
-
         new_post_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/posts/new/")
-
-        # Navigate to the new post page first to get CSRF token
-        await self._get_page_html(new_post_url)
-        csrf_token = await self._get_csrf_token()
+        csrf_token = self._get_csrf_token()
 
         if not slug:
             slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
@@ -480,9 +278,8 @@ class BearBlogClient:
             "publish": "true" if publish else "false",
         }
 
-        result = await self._submit_form(new_post_url, data)
+        result = self._submit_form(new_post_url, data)
 
-        # Extract post ID from the final URL after redirect
         if result["status"] == 200:
             match = re.search(r"/posts/([^/]+)/", result.get("url", ""))
             if match:
@@ -499,22 +296,16 @@ class BearBlogClient:
         Returns:
             True if deletion successful
         """
-        await self._ensure_authenticated()
-
         delete_url = urljoin(
             self.base_url, f"/{self.subdomain}/dashboard/posts/{post_id}/delete/"
         )
+        csrf_token = self._get_csrf_token()
 
-        # Navigate to delete page first for CSRF token
-        await self._get_page_html(delete_url)
-        csrf_token = await self._get_csrf_token()
-
-        result = await self._submit_form(
+        result = self._submit_form(
             delete_url,
             {"csrfmiddlewaretoken": csrf_token},
         )
 
-        # Successful deletion redirects to the posts list (status 200 after redirect)
         return result["status"] == 200
 
     # Page management methods
@@ -525,10 +316,8 @@ class BearBlogClient:
         Returns:
             List of page dictionaries with id, title, date, and published status
         """
-        await self._ensure_authenticated()
-
         pages_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/pages/")
-        response_html = await self._get_page_html(pages_url)
+        response_html = self._get_page_html(pages_url)
 
         pages = []
         post_pattern = r'<a href="/[^/]+/dashboard/posts/([^/]+)/">\s*([^<]+)</a>'
@@ -590,15 +379,10 @@ class BearBlogClient:
         Returns:
             Page ID if successful, None otherwise
         """
-        await self._ensure_authenticated()
-
         new_page_url = urljoin(
             self.base_url, f"/{self.subdomain}/dashboard/posts/new/?is_page=True"
         )
-
-        # Navigate to the new page URL first to get CSRF token
-        await self._get_page_html(new_page_url)
-        csrf_token = await self._get_csrf_token()
+        csrf_token = self._get_csrf_token()
 
         if not slug:
             slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
@@ -612,9 +396,8 @@ class BearBlogClient:
             "publish": "true" if publish else "false",
         }
 
-        result = await self._submit_form(new_page_url, data)
+        result = self._submit_form(new_page_url, data)
 
-        # Extract page ID from the final URL after redirect
         if result["status"] == 200:
             match = re.search(r"/posts/([^/]+)/", result.get("url", ""))
             if match:
@@ -672,11 +455,8 @@ class BearBlogClient:
         Returns:
             Dictionary containing blog settings
         """
-        await self._ensure_authenticated()
-
-        # Get basic settings
         settings_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/settings/")
-        response_html = await self._get_page_html(settings_url)
+        response_html = self._get_page_html(settings_url)
 
         settings = {}
 
@@ -688,9 +468,8 @@ class BearBlogClient:
         if lang_match:
             settings['lang'] = lang_match.group(1)
 
-        # Get advanced settings
         advanced_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/settings/advanced/")
-        response_html = await self._get_page_html(advanced_url)
+        response_html = self._get_page_html(advanced_url)
 
         analytics_match = re.search(r'name="analytics_active"[^>]+(checked)', response_html)
         settings['analytics_active'] = bool(analytics_match)
@@ -747,14 +526,11 @@ class BearBlogClient:
         Returns:
             True if update successful
         """
-        await self._ensure_authenticated()
-
         current = await self.get_blog_settings()
 
-        # Update basic settings
         if subdomain is not None or lang is not None:
             settings_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/settings/")
-            csrf_token = await self._get_csrf_token()
+            csrf_token = self._get_csrf_token()
 
             data = {
                 "csrfmiddlewaretoken": csrf_token,
@@ -762,11 +538,10 @@ class BearBlogClient:
                 "lang": lang if lang is not None else current['lang'],
             }
 
-            result = await self._submit_form(settings_url, data)
+            result = self._submit_form(settings_url, data)
             if result["status"] != 200:
                 return False
 
-        # Update advanced settings
         advanced_fields = {
             'analytics_active': analytics_active,
             'date_format': date_format,
@@ -781,7 +556,7 @@ class BearBlogClient:
             advanced_url = urljoin(
                 self.base_url, f"/{self.subdomain}/dashboard/settings/advanced/"
             )
-            csrf_token = await self._get_csrf_token()
+            csrf_token = self._get_csrf_token()
 
             data = {
                 "csrfmiddlewaretoken": csrf_token,
@@ -801,7 +576,7 @@ class BearBlogClient:
             elif current['analytics_active']:
                 data["analytics_active"] = "on"
 
-            result = await self._submit_form(advanced_url, data)
+            result = self._submit_form(advanced_url, data)
             if result["status"] != 200:
                 return False
 
@@ -815,10 +590,8 @@ class BearBlogClient:
         Returns:
             Dictionary containing title, favicon, meta_image, meta_description, content
         """
-        await self._ensure_authenticated()
-
         home_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/")
-        response_html = await self._get_page_html(home_url)
+        response_html = self._get_page_html(home_url)
 
         header_match = re.search(
             r'<div[^>]*id="header_content"[^>]*>(.*?)</div>', response_html, re.DOTALL
@@ -896,8 +669,6 @@ class BearBlogClient:
         Returns:
             True if update successful
         """
-        await self._ensure_authenticated()
-
         current = await self.get_home_page()
 
         header_lines = []
@@ -920,7 +691,7 @@ class BearBlogClient:
         header_content = "\r\n".join(header_lines)
 
         home_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/")
-        csrf_token = await self._get_csrf_token()
+        csrf_token = self._get_csrf_token()
 
         data = {
             "csrfmiddlewaretoken": csrf_token,
@@ -928,7 +699,7 @@ class BearBlogClient:
             "body_content": content if content is not None else current['content'],
         }
 
-        result = await self._submit_form(home_url, data)
+        result = self._submit_form(home_url, data)
         return result["status"] == 200
 
     async def get_navigation(self) -> str:
@@ -937,10 +708,8 @@ class BearBlogClient:
         Returns:
             Navigation content as markdown-formatted string
         """
-        await self._ensure_authenticated()
-
         nav_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/nav/")
-        response_html = await self._get_page_html(nav_url)
+        response_html = self._get_page_html(nav_url)
 
         nav_match = re.search(
             r'<textarea[^>]*name="nav"[^>]*>(.*?)</textarea>', response_html, re.DOTALL
@@ -960,17 +729,15 @@ class BearBlogClient:
         Returns:
             True if update successful
         """
-        await self._ensure_authenticated()
-
         nav_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/nav/")
-        csrf_token = await self._get_csrf_token()
+        csrf_token = self._get_csrf_token()
 
         data = {
             "csrfmiddlewaretoken": csrf_token,
             "nav": nav_content,
         }
 
-        result = await self._submit_form(nav_url, data)
+        result = self._submit_form(nav_url, data)
         return result["status"] == 200
 
     async def get_styles(self) -> str:
@@ -979,10 +746,8 @@ class BearBlogClient:
         Returns:
             Custom CSS content as string
         """
-        await self._ensure_authenticated()
-
         styles_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/styles/")
-        response_html = await self._get_page_html(styles_url)
+        response_html = self._get_page_html(styles_url)
 
         styles_match = re.search(
             r'<textarea[^>]*name="custom_styles"[^>]*>(.*?)</textarea>',
@@ -1004,10 +769,8 @@ class BearBlogClient:
         Returns:
             True if update successful
         """
-        await self._ensure_authenticated()
-
         styles_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/styles/")
-        csrf_token = await self._get_csrf_token()
+        csrf_token = self._get_csrf_token()
 
         data = {
             "csrfmiddlewaretoken": csrf_token,
@@ -1015,7 +778,7 @@ class BearBlogClient:
             "codemirror_enabled": "on",
         }
 
-        result = await self._submit_form(styles_url, data)
+        result = self._submit_form(styles_url, data)
         return result["status"] == 200
 
     async def apply_theme(self, theme_name: str) -> bool:
@@ -1029,17 +792,15 @@ class BearBlogClient:
         Returns:
             True if theme applied successfully
         """
-        await self._ensure_authenticated()
-
         styles_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/styles/")
-        csrf_token = await self._get_csrf_token()
+        csrf_token = self._get_csrf_token()
 
         data = {
             "csrfmiddlewaretoken": csrf_token,
             "stylesheet": theme_name,
         }
 
-        result = await self._submit_form(styles_url, data)
+        result = self._submit_form(styles_url, data)
         return result["status"] == 200
 
     async def list_themes(self) -> list[str]:
@@ -1048,10 +809,8 @@ class BearBlogClient:
         Returns:
             List of theme names
         """
-        await self._ensure_authenticated()
-
         styles_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/styles/")
-        response_html = await self._get_page_html(styles_url)
+        response_html = self._get_page_html(styles_url)
 
         theme_matches = re.findall(
             r'<input type="hidden" name="stylesheet" value="([^"]+)">', response_html
@@ -1061,15 +820,5 @@ class BearBlogClient:
         return themes
 
     async def close(self):
-        """Close the browser and clean up resources."""
-        if self._browser is not None:
-            await self._save_state()
-            await self._browser.close()
-            self._browser = None
-        if self._playwright is not None:
-            await self._playwright.stop()
-            self._playwright = None
-        if self._chrome_proc is not None:
-            self._chrome_proc.terminate()
-            self._chrome_proc.wait()
-            self._chrome_proc = None
+        """Close the session."""
+        self._session.close()

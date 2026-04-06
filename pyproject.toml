@@ -1,6 +1,6 @@
 [project]
 name = "bearblog-mcp-server"
-version = "0.1.1"
+version = "0.2.0"
 description = "MCP server for Bear Blog integration"
 authors = [
     {name = "Rocky Munoz", email = "almostheresy@gmail.com"}
@@ -22,7 +22,7 @@ classifiers = [
 ]
 dependencies = [
     "fastmcp>=2.0.0",
-    "playwright>=1.40.0",
+    "requests>=2.31.0",
     "python-dotenv>=1.0.0",
 ]
 
