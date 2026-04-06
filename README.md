@@ -46,21 +46,15 @@ A Model Context Protocol (MCP) server for interacting with [Bear Blog](https://b
 
 ### Quick Start (Recommended)
 
-Install with `pipx`:
-
 ```bash
 pipx install bearblog-mcp-server
-playwright install chromium
 ```
 
 Or with `uv`:
 
 ```bash
 uv pip install bearblog-mcp-server
-playwright install chromium
 ```
-
-The `playwright install chromium` step downloads the Chromium browser (~160MB) that the MCP server uses to interact with Bear Blog. This only needs to be done once.
 
 ### For Development
 
@@ -70,38 +64,43 @@ Clone the repository and install in editable mode:
 git clone https://github.com/rmunoz33/bearblog-mcp.git
 cd bearblog-mcp
 uv pip install -e .
-playwright install chromium
 ```
 
 ## Configuration
 
+### Session Cookies
+
+The MCP server authenticates using session cookies from your browser. To get them:
+
+1. Log into [bearblog.dev](https://bearblog.dev) in your browser
+2. Open DevTools → Application → Cookies → `bearblog.dev`
+3. Copy the `sessionid` and `csrftoken` values
+
 ### Environment Variables
 
-The MCP server requires Bear Blog credentials to be provided as environment variables:
-
-- `BEAR_BLOG_EMAIL` - Your Bear Blog account email
-- `BEAR_BLOG_PASSWORD` - Your Bear Blog account password
-- `BEAR_BLOG_SUBDOMAIN` - Your blog's subdomain (e.g., "myblog" for myblog.bearblog.dev)
+- `BEAR_BLOG_SESSION_ID` - Your `sessionid` cookie value (required)
+- `BEAR_BLOG_CSRF_TOKEN` - Your `csrftoken` cookie value (required)
+- `BEAR_BLOG_SUBDOMAIN` - Your blog's subdomain (required, e.g., "myblog" for myblog.bearblog.dev)
 - `BEAR_BLOG_BASE_URL` - Base URL (default: https://bearblog.dev)
-- `BEAR_BLOG_STATE_PATH` - Path to session state file (default: `~/.bearblog-session.json`)
 
-**Note**: For passwords with special characters, wrap them in single quotes in `.env` files (e.g., `BEAR_BLOG_PASSWORD='p@ss$word'`). Python-dotenv does not expand `$` variables, so dollar signs are treated as literals.
+**Note**: Session cookies expire every ~90 days. When they expire, log into Bear Blog again in your browser and update the cookie values.
 
 ## Usage
 
 ### With Claude Code
 
-Add to your Claude Code MCP settings (`~/.claude.json`):
+Add to your Claude Code MCP settings (`.mcp.json` in your project or `~/.claude.json` globally):
 
 ```json
 {
   "mcpServers": {
     "bearblog": {
       "type": "stdio",
-      "command": "bearblog-mcp",
+      "command": "uvx",
+      "args": ["--from", "bearblog-mcp-server", "bearblog-mcp"],
       "env": {
-        "BEAR_BLOG_EMAIL": "your_email@example.com",
-        "BEAR_BLOG_PASSWORD": "your_password",
+        "BEAR_BLOG_SESSION_ID": "your_session_id",
+        "BEAR_BLOG_CSRF_TOKEN": "your_csrf_token",
         "BEAR_BLOG_SUBDOMAIN": "your_subdomain"
       }
     }
@@ -116,7 +115,7 @@ After editing the config, restart Claude Code and verify with the `/mcp` command
 Run the server directly:
 
 ```bash
-BEAR_BLOG_EMAIL=your@email.com BEAR_BLOG_PASSWORD=pass BEAR_BLOG_SUBDOMAIN=blog \
+BEAR_BLOG_SESSION_ID=xxx BEAR_BLOG_CSRF_TOKEN=yyy BEAR_BLOG_SUBDOMAIN=blog \
   bearblog-mcp
 ```
 
