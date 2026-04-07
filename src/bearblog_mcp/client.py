@@ -161,6 +161,80 @@ class BearBlogClient:
 
         return posts
 
+    def _parse_header_attr(self, header_html: str, key: str) -> str:
+        """Parse a single attribute from header_content HTML.
+
+        Handles both bold and non-bold label formats.
+
+        Args:
+            header_html: The inner HTML of the header_content div
+            key: The attribute key to parse (e.g., 'title', 'meta_description')
+
+        Returns:
+            The attribute value, or empty string if not found
+        """
+        match = re.search(
+            rf'(?:<b>)?{re.escape(key)}:(?:</b>)?\s*([^<\n]+)', header_html, re.IGNORECASE
+        )
+        if match:
+            return html.unescape(match.group(1).strip())
+        return ""
+
+    def _build_header_content(
+        self,
+        title: str,
+        slug: str,
+        published_date: str = "",
+        alias: str = "",
+        canonical_url: str = "",
+        is_page: Optional[bool] = None,
+        meta_description: str = "",
+        meta_image: str = "",
+        lang: str = "",
+        tags: str = "",
+        make_discoverable: Optional[bool] = None,
+    ) -> str:
+        """Build the header_content string from post attributes.
+
+        Args:
+            title: Post title
+            slug: URL slug
+            published_date: Publication date
+            alias: URL alias
+            canonical_url: Canonical URL
+            is_page: Whether this is a page (not a post)
+            meta_description: Meta description for SEO
+            meta_image: Meta image URL for social sharing
+            lang: Language code
+            tags: Comma-separated tags
+            make_discoverable: Whether to make the post discoverable
+
+        Returns:
+            Formatted header_content string with CRLF line endings
+        """
+        lines = [f"title: {title}", f"link: {slug}"]
+
+        if alias:
+            lines.append(f"alias: {alias}")
+        if canonical_url:
+            lines.append(f"canonical_url: {canonical_url}")
+        if published_date:
+            lines.append(f"published_date: {published_date}")
+        if is_page is not None:
+            lines.append(f"is_page: {'true' if is_page else 'false'}")
+        if meta_description:
+            lines.append(f"meta_description: {meta_description}")
+        if meta_image:
+            lines.append(f"meta_image: {meta_image}")
+        if lang:
+            lines.append(f"lang: {lang}")
+        if tags:
+            lines.append(f"tags: {tags}")
+        if make_discoverable is not None:
+            lines.append(f"make_discoverable: {'true' if make_discoverable else 'false'}")
+
+        return "\r\n".join(lines)
+
     async def get_post(self, post_id: str) -> dict:
         """Get a specific post by ID.
 
@@ -168,7 +242,9 @@ class BearBlogClient:
             post_id: The post ID
 
         Returns:
-            Dictionary with title, slug, published_date, content, and published status
+            Dictionary with all post attributes including title, slug, content, and metadata.
+            Note: is_page and make_discoverable are write-only attributes — Bear Blog
+            accepts them when saving but does not render them back in the header HTML.
         """
         post_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/posts/{post_id}/")
         response_html = self._get_page_html(post_url)
@@ -181,9 +257,11 @@ class BearBlogClient:
 
         header_html = header_match.group(1)
 
-        title_match = re.search(r"<b>title:</b>\s*([^<\n]+)", header_html)
-        slug_match = re.search(r"<b>link:</b>\s*([^<\n]+)", header_html)
+        # Parse published_date with its special span wrapper first, fall back to generic
         date_match = re.search(r'<span id="published-date">([^<]+)</span>', header_html)
+        published_date = date_match.group(1).strip() if date_match else self._parse_header_attr(
+            header_html, "published_date"
+        )
 
         body_match = re.search(
             r'<textarea[^>]*name="body_content"[^>]*>(.*?)</textarea>', response_html, re.DOTALL
@@ -195,9 +273,15 @@ class BearBlogClient:
 
         return {
             "id": post_id,
-            "title": html.unescape(title_match.group(1).strip()) if title_match else "",
-            "slug": slug_match.group(1).strip() if slug_match else "",
-            "published_date": date_match.group(1).strip() if date_match else "",
+            "title": self._parse_header_attr(header_html, "title"),
+            "slug": self._parse_header_attr(header_html, "link"),
+            "alias": self._parse_header_attr(header_html, "alias"),
+            "canonical_url": self._parse_header_attr(header_html, "canonical_url"),
+            "published_date": published_date,
+            "meta_description": self._parse_header_attr(header_html, "meta_description"),
+            "meta_image": self._parse_header_attr(header_html, "meta_image"),
+            "lang": self._parse_header_attr(header_html, "lang"),
+            "tags": self._parse_header_attr(header_html, "tags"),
             "content": html.unescape(body_match.group(1).strip()),
             "published": publish_match.group(1) == "true" if publish_match else False,
         }
@@ -210,6 +294,14 @@ class BearBlogClient:
         content: Optional[str] = None,
         published_date: Optional[str] = None,
         publish: Optional[bool] = None,
+        alias: Optional[str] = None,
+        canonical_url: Optional[str] = None,
+        is_page: Optional[bool] = None,
+        meta_description: Optional[str] = None,
+        meta_image: Optional[str] = None,
+        lang: Optional[str] = None,
+        tags: Optional[str] = None,
+        make_discoverable: Optional[bool] = None,
     ) -> bool:
         """Update an existing post.
 
@@ -220,6 +312,14 @@ class BearBlogClient:
             content: New content (optional)
             published_date: New published date (optional)
             publish: Whether to publish the post (optional)
+            alias: URL alias (optional)
+            canonical_url: Canonical URL (optional)
+            is_page: Whether this is a page (optional)
+            meta_description: Meta description for SEO (optional)
+            meta_image: Meta image URL for social sharing (optional)
+            lang: Language code (optional)
+            tags: Comma-separated tags (optional)
+            make_discoverable: Whether to make discoverable (optional)
 
         Returns:
             True if update successful
@@ -233,8 +333,33 @@ class BearBlogClient:
             published_date if published_date is not None else current["published_date"]
         )
         publish = publish if publish is not None else current["published"]
+        alias = alias if alias is not None else current["alias"]
+        canonical_url = (
+            canonical_url if canonical_url is not None else current["canonical_url"]
+        )
+        # is_page and make_discoverable are write-only: Bear Blog doesn't render
+        # them back in the header HTML, so we can only pass them through if
+        # explicitly provided by the caller
+        meta_description = (
+            meta_description if meta_description is not None else current["meta_description"]
+        )
+        meta_image = meta_image if meta_image is not None else current["meta_image"]
+        lang = lang if lang is not None else current["lang"]
+        tags = tags if tags is not None else current["tags"]
 
-        header_content = f"title: {title}\r\nlink: {slug}\r\npublished_date: {published_date}"
+        header_content = self._build_header_content(
+            title=title,
+            slug=slug,
+            published_date=published_date,
+            alias=alias,
+            canonical_url=canonical_url,
+            is_page=is_page,
+            meta_description=meta_description,
+            meta_image=meta_image,
+            lang=lang,
+            tags=tags,
+            make_discoverable=make_discoverable,
+        )
 
         post_url = urljoin(self.base_url, f"/{self.subdomain}/dashboard/posts/{post_id}/")
         csrf_token = self._get_csrf_token()
@@ -250,7 +375,18 @@ class BearBlogClient:
         return result["status"] == 200
 
     async def create_post(
-        self, title: str, content: str, slug: Optional[str] = None, publish: bool = False
+        self,
+        title: str,
+        content: str,
+        slug: Optional[str] = None,
+        publish: bool = False,
+        alias: Optional[str] = None,
+        canonical_url: Optional[str] = None,
+        meta_description: Optional[str] = None,
+        meta_image: Optional[str] = None,
+        lang: Optional[str] = None,
+        tags: Optional[str] = None,
+        make_discoverable: Optional[bool] = None,
     ) -> Optional[str]:
         """Create a new post.
 
@@ -259,6 +395,13 @@ class BearBlogClient:
             content: Post content (markdown)
             slug: URL slug (optional, will be auto-generated if not provided)
             publish: Whether to publish immediately (default: False)
+            alias: URL alias (optional)
+            canonical_url: Canonical URL (optional)
+            meta_description: Meta description for SEO (optional)
+            meta_image: Meta image URL for social sharing (optional)
+            lang: Language code (optional)
+            tags: Comma-separated tags (optional)
+            make_discoverable: Whether to make discoverable (optional)
 
         Returns:
             Post ID if successful, None otherwise
@@ -269,7 +412,17 @@ class BearBlogClient:
         if not slug:
             slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
 
-        header_content = f"title: {title}\r\nlink: {slug}"
+        header_content = self._build_header_content(
+            title=title,
+            slug=slug,
+            alias=alias or "",
+            canonical_url=canonical_url or "",
+            meta_description=meta_description or "",
+            meta_image=meta_image or "",
+            lang=lang or "",
+            tags=tags or "",
+            make_discoverable=make_discoverable,
+        )
 
         data = {
             "csrfmiddlewaretoken": csrf_token,
@@ -366,7 +519,18 @@ class BearBlogClient:
         return await self.get_post(page_id)
 
     async def create_page(
-        self, title: str, content: str, slug: Optional[str] = None, publish: bool = False
+        self,
+        title: str,
+        content: str,
+        slug: Optional[str] = None,
+        publish: bool = False,
+        alias: Optional[str] = None,
+        canonical_url: Optional[str] = None,
+        meta_description: Optional[str] = None,
+        meta_image: Optional[str] = None,
+        lang: Optional[str] = None,
+        tags: Optional[str] = None,
+        make_discoverable: Optional[bool] = None,
     ) -> Optional[str]:
         """Create a new page.
 
@@ -375,6 +539,13 @@ class BearBlogClient:
             content: Page content (markdown)
             slug: URL slug (optional, will be auto-generated if not provided)
             publish: Whether to publish immediately (default: False)
+            alias: URL alias (optional)
+            canonical_url: Canonical URL (optional)
+            meta_description: Meta description for SEO (optional)
+            meta_image: Meta image URL for social sharing (optional)
+            lang: Language code (optional)
+            tags: Comma-separated tags (optional)
+            make_discoverable: Whether to make discoverable (optional)
 
         Returns:
             Page ID if successful, None otherwise
@@ -387,7 +558,18 @@ class BearBlogClient:
         if not slug:
             slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
 
-        header_content = f"title: {title}\r\nlink: {slug}"
+        header_content = self._build_header_content(
+            title=title,
+            slug=slug,
+            is_page=True,
+            alias=alias or "",
+            canonical_url=canonical_url or "",
+            meta_description=meta_description or "",
+            meta_image=meta_image or "",
+            lang=lang or "",
+            tags=tags or "",
+            make_discoverable=make_discoverable,
+        )
 
         data = {
             "csrfmiddlewaretoken": csrf_token,
@@ -413,6 +595,13 @@ class BearBlogClient:
         content: Optional[str] = None,
         published_date: Optional[str] = None,
         publish: Optional[bool] = None,
+        alias: Optional[str] = None,
+        canonical_url: Optional[str] = None,
+        meta_description: Optional[str] = None,
+        meta_image: Optional[str] = None,
+        lang: Optional[str] = None,
+        tags: Optional[str] = None,
+        make_discoverable: Optional[bool] = None,
     ) -> bool:
         """Update an existing page.
 
@@ -423,6 +612,13 @@ class BearBlogClient:
             content: New content (optional)
             published_date: New published date (optional)
             publish: Whether to publish the page (optional)
+            alias: URL alias (optional)
+            canonical_url: Canonical URL (optional)
+            meta_description: Meta description for SEO (optional)
+            meta_image: Meta image URL for social sharing (optional)
+            lang: Language code (optional)
+            tags: Comma-separated tags (optional)
+            make_discoverable: Whether to make discoverable (optional)
 
         Returns:
             True if update successful
@@ -434,6 +630,13 @@ class BearBlogClient:
             content=content,
             published_date=published_date,
             publish=publish,
+            alias=alias,
+            canonical_url=canonical_url,
+            meta_description=meta_description,
+            meta_image=meta_image,
+            lang=lang,
+            tags=tags,
+            make_discoverable=make_discoverable,
         )
 
     async def delete_page(self, page_id: str) -> bool:

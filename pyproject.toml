@@ -1,6 +1,6 @@
 [project]
 name = "bearblog-mcp-server"
-version = "0.2.1"
+version = "0.3.0"
 description = "MCP server for Bear Blog integration"
 authors = [
     {name = "Rocky Munoz", email = "almostheresy@gmail.com"}

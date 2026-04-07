@@ -28,9 +28,10 @@ Bear Blog uses Django session-based authentication with CSRF tokens.
 - **Method**: GET
 - **Auth**: Session cookie required
 - **Returns**: HTML form with:
-  - `header_content` (contains title, slug, published_date)
-  - `body_content` (markdown content)
-  - `publish` status
+  - `header_content` (contenteditable div with post attributes — see Header Content below)
+  - `body_content` (markdown content in textarea)
+  - `publish` status (hidden input)
+  - `<details>` "Attributes" block (static reference/example, NOT actual post data)
 
 ### Update Post
 - **URL**: `/{subdomain}/dashboard/posts/{post_id}/`
@@ -38,7 +39,7 @@ Bear Blog uses Django session-based authentication with CSRF tokens.
 - **Auth**: Session cookie + CSRF token required
 - **Form Data**:
   - `csrfmiddlewaretoken`
-  - `header_content` (multiline text with title, link, published_date)
+  - `header_content` (multiline text with post attributes — see Header Content below)
   - `body_content` (markdown)
   - `publish` ("true" or "false")
 
@@ -48,7 +49,7 @@ Bear Blog uses Django session-based authentication with CSRF tokens.
 - **Auth**: Session cookie + CSRF token required
 - **Form Data**:
   - `csrfmiddlewaretoken`
-  - `header_content` (title, link)
+  - `header_content` (post attributes — see Header Content below)
   - `body_content` (markdown)
   - `publish` ("true" or "false")
 - **Returns**: Redirects to post edit page on success
@@ -187,12 +188,26 @@ Bear Blog uses Django session-based authentication with CSRF tokens.
 ## Data Format
 
 ### Header Content
-Plain text format:
+Plain text format with CRLF (`\r\n`) line endings. All fields except `title` and `link` are optional:
 ```
 title: Post Title
 link: post-slug
+alias: 2012/01/02/cool-post.html
+canonical_url: https://example.com/post
 published_date: 2025-06-12 19:41
+is_page: false
+meta_description: A description for SEO and social sharing.
+meta_image: https://example.com/image.jpeg
+lang: en
+tags: topic1, topic2, topic3
+make_discoverable: true
 ```
+
+**Read/write behavior:**
+- Most attributes are readable from the `header_content` div (rendered with `<b>key:</b> value` format)
+- `is_page` and `make_discoverable` are **write-only** — Bear Blog accepts them when saving but does not render them back in the header HTML
+- `tags` are sorted alphabetically by Bear Blog regardless of input order
+- The `<details>` "Attributes" block on the edit page is a static reference/example showing sample values (e.g., "I like Bears"), NOT the actual post data
 
 ### Body Content
 Markdown format with support for:
@@ -267,6 +282,14 @@ Markdown format with support for:
 - Applies to: post header_content, page header_content, home page header_content
 - When writing: Use `\r\n` to separate fields (e.g., `f"title: {title}\r\nlink: {slug}"`)
 - Bear Blog converts `\r\n` to `<br>` tags in the HTML
+
+**Post/Page Attributes:**
+- All attributes are set via the `header_content` field as `key: value` lines
+- Readable attributes (round-trip): title, link, alias, canonical_url, published_date, meta_description, meta_image, lang, tags
+- Write-only attributes: `is_page`, `make_discoverable` — Bear Blog accepts them but does not render them back in the header HTML
+- Tags are sorted alphabetically by Bear Blog regardless of input order
+- The `_build_header_content()` helper constructs the header string, only including non-empty/non-None attributes
+- When updating, current values are read first and preserved for readable attributes; write-only attributes are only included when explicitly provided
 
 **Pages vs Posts:**
 - Pages use the same backend endpoints as posts

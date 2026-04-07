@@ -55,9 +55,18 @@ async def bear_get_post(post_id: str) -> dict:
         - id: Post identifier
         - title: Post title
         - slug: URL slug
+        - alias: URL alias (e.g., '2012/01/02/cool-post.html')
+        - canonical_url: Canonical URL for SEO
         - published_date: When the post was/will be published
+        - meta_description: Meta description for SEO
+        - meta_image: Meta image URL for social sharing
+        - lang: Language code
+        - tags: Comma-separated tags
         - content: Full post content in markdown
         - published: Whether the post is currently published
+
+    Note: is_page and make_discoverable are write-only attributes (can be set
+    via create/update but are not returned by Bear Blog when reading).
     """
     client = await get_client()
     return await client.get_post(post_id)
@@ -71,6 +80,14 @@ async def bear_update_post(
     content: Optional[str] = None,
     published_date: Optional[str] = None,
     publish: Optional[bool] = None,
+    alias: Optional[str] = None,
+    canonical_url: Optional[str] = None,
+    is_page: Optional[bool] = None,
+    meta_description: Optional[str] = None,
+    meta_image: Optional[str] = None,
+    lang: Optional[str] = None,
+    tags: Optional[str] = None,
+    make_discoverable: Optional[bool] = None,
 ) -> dict:
     """Update an existing blog post.
 
@@ -84,6 +101,14 @@ async def bear_update_post(
         content: New markdown content (optional)
         published_date: New publication date in format 'YYYY-MM-DD HH:MM' (optional)
         publish: Set to true to publish, false to unpublish (optional)
+        alias: URL alias, e.g. '2012/01/02/cool-post.html' (optional)
+        canonical_url: Canonical URL for SEO (optional)
+        is_page: Set to true to convert to a page, false for a post (optional)
+        meta_description: Meta description for SEO and social sharing (optional)
+        meta_image: URL to image for social media previews (optional)
+        lang: Language code, e.g. 'en', 'es' (optional)
+        tags: Comma-separated tags, e.g. 'bears, writing, thoughts' (optional)
+        make_discoverable: Whether to make the post discoverable (optional)
 
     Returns:
         Dictionary with:
@@ -98,6 +123,14 @@ async def bear_update_post(
         content=content,
         published_date=published_date,
         publish=publish,
+        alias=alias,
+        canonical_url=canonical_url,
+        is_page=is_page,
+        meta_description=meta_description,
+        meta_image=meta_image,
+        lang=lang,
+        tags=tags,
+        make_discoverable=make_discoverable,
     )
 
     return {
@@ -108,7 +141,17 @@ async def bear_update_post(
 
 @mcp.tool()
 async def bear_create_post(
-    title: str, content: str, slug: Optional[str] = None, publish: bool = False
+    title: str,
+    content: str,
+    slug: Optional[str] = None,
+    publish: bool = False,
+    alias: Optional[str] = None,
+    canonical_url: Optional[str] = None,
+    meta_description: Optional[str] = None,
+    meta_image: Optional[str] = None,
+    lang: Optional[str] = None,
+    tags: Optional[str] = None,
+    make_discoverable: Optional[bool] = None,
 ) -> dict:
     """Create a new blog post.
 
@@ -120,6 +163,13 @@ async def bear_create_post(
         content: Post content in markdown format
         slug: URL slug (optional, auto-generated from title if not provided)
         publish: Whether to publish immediately (default: false, creates draft)
+        alias: URL alias, e.g. '2012/01/02/cool-post.html' (optional)
+        canonical_url: Canonical URL for SEO (optional)
+        meta_description: Meta description for SEO and social sharing (optional)
+        meta_image: URL to image for social media previews (optional)
+        lang: Language code, e.g. 'en', 'es' (optional)
+        tags: Comma-separated tags, e.g. 'bears, writing, thoughts' (optional)
+        make_discoverable: Whether to make the post discoverable (optional)
 
     Returns:
         Dictionary with:
@@ -128,7 +178,19 @@ async def bear_create_post(
         - message: Status message
     """
     client = await get_client()
-    post_id = await client.create_post(title=title, content=content, slug=slug, publish=publish)
+    post_id = await client.create_post(
+        title=title,
+        content=content,
+        slug=slug,
+        publish=publish,
+        alias=alias,
+        canonical_url=canonical_url,
+        meta_description=meta_description,
+        meta_image=meta_image,
+        lang=lang,
+        tags=tags,
+        make_discoverable=make_discoverable,
+    )
 
     if post_id:
         return {
@@ -213,10 +275,23 @@ async def get_post_resource(post_id: str) -> str:
         f"# {post['title']}\n",
         f"**Slug:** {post['slug']}",
         f"**Published:** {post['published']}",
-        f"**Date:** {post['published_date']}\n",
-        "---\n",
-        post["content"],
+        f"**Date:** {post['published_date']}",
     ]
+
+    if post.get("alias"):
+        lines.append(f"**Alias:** {post['alias']}")
+    if post.get("canonical_url"):
+        lines.append(f"**Canonical URL:** {post['canonical_url']}")
+    if post.get("meta_description"):
+        lines.append(f"**Meta Description:** {post['meta_description']}")
+    if post.get("meta_image"):
+        lines.append(f"**Meta Image:** {post['meta_image']}")
+    if post.get("lang"):
+        lines.append(f"**Language:** {post['lang']}")
+    if post.get("tags"):
+        lines.append(f"**Tags:** {post['tags']}")
+
+    lines.extend(["", "---\n", post["content"]])
 
     return "\n".join(lines)
 
@@ -251,9 +326,18 @@ async def bear_get_page(page_id: str) -> dict:
         - id: Page identifier
         - title: Page title
         - slug: URL slug
+        - alias: URL alias
+        - canonical_url: Canonical URL for SEO
         - published_date: When the page was/will be published
+        - meta_description: Meta description for SEO
+        - meta_image: Meta image URL for social sharing
+        - lang: Language code
+        - tags: Comma-separated tags
         - content: Full page content in markdown
         - published: Whether the page is currently published
+
+    Note: is_page and make_discoverable are write-only attributes (can be set
+    via create/update but are not returned by Bear Blog when reading).
     """
     client = await get_client()
     return await client.get_page(page_id)
@@ -261,7 +345,17 @@ async def bear_get_page(page_id: str) -> dict:
 
 @mcp.tool()
 async def bear_create_page(
-    title: str, content: str, slug: Optional[str] = None, publish: bool = False
+    title: str,
+    content: str,
+    slug: Optional[str] = None,
+    publish: bool = False,
+    alias: Optional[str] = None,
+    canonical_url: Optional[str] = None,
+    meta_description: Optional[str] = None,
+    meta_image: Optional[str] = None,
+    lang: Optional[str] = None,
+    tags: Optional[str] = None,
+    make_discoverable: Optional[bool] = None,
 ) -> dict:
     """Create a new page.
 
@@ -272,6 +366,13 @@ async def bear_create_page(
         content: Page content in markdown format
         slug: URL slug (optional, auto-generated from title if not provided)
         publish: Whether to publish immediately (default: false, creates draft)
+        alias: URL alias, e.g. '2012/01/02/cool-page.html' (optional)
+        canonical_url: Canonical URL for SEO (optional)
+        meta_description: Meta description for SEO and social sharing (optional)
+        meta_image: URL to image for social media previews (optional)
+        lang: Language code, e.g. 'en', 'es' (optional)
+        tags: Comma-separated tags, e.g. 'bears, writing, thoughts' (optional)
+        make_discoverable: Whether to make the page discoverable (optional)
 
     Returns:
         Dictionary with:
@@ -280,7 +381,19 @@ async def bear_create_page(
         - message: Status message
     """
     client = await get_client()
-    page_id = await client.create_page(title=title, content=content, slug=slug, publish=publish)
+    page_id = await client.create_page(
+        title=title,
+        content=content,
+        slug=slug,
+        publish=publish,
+        alias=alias,
+        canonical_url=canonical_url,
+        meta_description=meta_description,
+        meta_image=meta_image,
+        lang=lang,
+        tags=tags,
+        make_discoverable=make_discoverable,
+    )
 
     if page_id:
         return {
@@ -300,6 +413,13 @@ async def bear_update_page(
     content: Optional[str] = None,
     published_date: Optional[str] = None,
     publish: Optional[bool] = None,
+    alias: Optional[str] = None,
+    canonical_url: Optional[str] = None,
+    meta_description: Optional[str] = None,
+    meta_image: Optional[str] = None,
+    lang: Optional[str] = None,
+    tags: Optional[str] = None,
+    make_discoverable: Optional[bool] = None,
 ) -> dict:
     """Update an existing page.
 
@@ -312,6 +432,13 @@ async def bear_update_page(
         content: New markdown content (optional)
         published_date: New publication date in format 'YYYY-MM-DD HH:MM' (optional)
         publish: Set to true to publish, false to unpublish (optional)
+        alias: URL alias, e.g. '2012/01/02/cool-page.html' (optional)
+        canonical_url: Canonical URL for SEO (optional)
+        meta_description: Meta description for SEO and social sharing (optional)
+        meta_image: URL to image for social media previews (optional)
+        lang: Language code, e.g. 'en', 'es' (optional)
+        tags: Comma-separated tags, e.g. 'bears, writing, thoughts' (optional)
+        make_discoverable: Whether to make the page discoverable (optional)
 
     Returns:
         Dictionary with:
@@ -326,6 +453,13 @@ async def bear_update_page(
         content=content,
         published_date=published_date,
         publish=publish,
+        alias=alias,
+        canonical_url=canonical_url,
+        meta_description=meta_description,
+        meta_image=meta_image,
+        lang=lang,
+        tags=tags,
+        make_discoverable=make_discoverable,
     )
 
     return {
@@ -407,10 +541,23 @@ async def get_page_resource(page_id: str) -> str:
         f"# {page['title']}\n",
         f"**Slug:** {page['slug']}",
         f"**Published:** {page['published']}",
-        f"**Date:** {page['published_date']}\n",
-        "---\n",
-        page["content"],
+        f"**Date:** {page['published_date']}",
     ]
+
+    if page.get("alias"):
+        lines.append(f"**Alias:** {page['alias']}")
+    if page.get("canonical_url"):
+        lines.append(f"**Canonical URL:** {page['canonical_url']}")
+    if page.get("meta_description"):
+        lines.append(f"**Meta Description:** {page['meta_description']}")
+    if page.get("meta_image"):
+        lines.append(f"**Meta Image:** {page['meta_image']}")
+    if page.get("lang"):
+        lines.append(f"**Language:** {page['lang']}")
+    if page.get("tags"):
+        lines.append(f"**Tags:** {page['tags']}")
+
+    lines.extend(["", "---\n", page["content"]])
 
     return "\n".join(lines)
 

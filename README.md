@@ -15,6 +15,7 @@ A Model Context Protocol (MCP) server for interacting with [Bear Blog](https://b
 - **Update Posts**: Edit existing posts
 - **Delete Posts**: Permanently remove posts
 - **Publish/Unpublish**: Toggle post publication status
+- **Post Attributes**: Full support for Bear Blog post attributes including `alias`, `canonical_url`, `meta_description`, `meta_image`, `lang`, `tags`, `is_page`, and `make_discoverable`
 
 ### Page Management
 - **List Pages**: Get all your static pages with metadata
@@ -23,6 +24,7 @@ A Model Context Protocol (MCP) server for interacting with [Bear Blog](https://b
 - **Update Pages**: Edit existing pages
 - **Delete Pages**: Permanently remove pages
 - **Publish/Unpublish Pages**: Toggle page publication status
+- **Page Attributes**: Same attribute support as posts
 
 ### Blog Settings
 - **Get Settings**: Retrieve all blog configuration
@@ -182,6 +184,9 @@ uv run python tests/test_tools.py
 
 # Test page management
 uv run python tests/test_pages.py
+
+# Test post/page attributes (meta_description, tags, etc.)
+uv run python tests/test_attributes.py
 ```
 
 ## Development
